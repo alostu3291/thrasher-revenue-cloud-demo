@@ -3,6 +3,7 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getJobSummary from '@salesforce/apex/ThrasherInsightsController.getJobSummary';
 import getPortalUpdate from '@salesforce/apex/ThrasherInsightsController.getPortalUpdate';
 import payInvoice from '@salesforce/apex/ThrasherInsightsController.payInvoice';
+import LOGO from '@salesforce/resourceUrl/Thrasher_Logo_White';
 
 const POLL_MS = 1500;
 const POLL_LIMIT = 20;
@@ -31,6 +32,7 @@ export default class ThrasherMyProject extends LightningElement {
     @api recordId;
     job;
     error;
+    logoUrl = LOGO;
     loading = true;
     paying;
     payAmount;

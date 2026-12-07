@@ -15,6 +15,10 @@ About 30 minutes. Org alias `thrasher` (sf CLI). All commands run from this fold
 ## 1. The CFO's problem (5 min): CFO Cockpit
 
 - **Open AR, DSO, past due, carrying cost.** These are the numbers they track by hand today.
+- **DSO over time.** Weekly snapshots: 82 days twelve weeks ago, about 60 now. The markers tie
+  each drop to a change (milestone billing, portal Pay Now, automated completion invoices), and
+  the tiles turn the drop into cash released. Hollow points are mocked history; the solid point
+  is this week's real capture. Say so if asked. "Capture this week" recomputes it live.
 - **Where the money is.** Past due, current, ready to bill, and *awaiting closeout*. The grey
   bar is not AR: no invoice exists until the crew closes the job, so it can't be chased
   (pain point B4: AR visibility).

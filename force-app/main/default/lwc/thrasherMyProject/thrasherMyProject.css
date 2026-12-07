@@ -1,16 +1,18 @@
 :host {
-    --thr-ink: #1d2733;
-    --thr-muted: #5f6b7a;
+    --thr-ink: #133c5b;
+    --thr-muted: #505759;
     --thr-line: #e3e7ec;
-    --thr-brand: #c8102e;
+    --thr-brand: #cf411c;
     display: block;
 }
 
 .portal { position: relative; color: var(--thr-ink); padding: 1rem; min-height: 16rem; }
 .error { color: var(--thr-brand); }
-.hero { background: linear-gradient(120deg, #0b2540, #16406b); color: #fff; border-radius: .6rem; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+.hero { background: linear-gradient(100deg, #003a5d 0%, #0b4f7a 60%, #0096c9 100%); color: #fff; border-radius: .6rem; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
 .hero { display: flex; justify-content: space-between; align-items: flex-start; }
 .hero .meta { color: #c4d1de; }
+.brand { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; }
+.logo { width: 170px; height: auto; }
 .updated { font-size: .72rem; color: #c4d1de; white-space: nowrap; }
 .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; font-weight: 700; color: #ff8a9a; }
 h1 { font-size: 1.6rem; font-weight: 700; }
@@ -49,11 +51,11 @@ h2 { font-size: 1rem; font-weight: 700; margin: .5rem 0; }
 .scope-foot { display: flex; justify-content: space-between; font-size: .78rem; border-top: 1px solid var(--thr-line); padding-top: .5rem; }
 
 .badge { font-size: .7rem; border-radius: 1rem; padding: .1rem .6rem; background: #eef1f4; color: var(--thr-muted); white-space: nowrap; }
-.badge-live { background: #e5f0fb; color: #0b5cab; }
+.badge-live { background: #e9f1f5; color: #003a5d; }
 .badge-done { background: #e3f3e8; color: #22683e; }
 .chip { font-size: .68rem; border-radius: .25rem; padding: .05rem .4rem; background: #eef1f4; white-space: nowrap; }
 .chip-done { background: #e3f3e8; color: #22683e; }
-.chip-ready { background: #e5f0fb; color: #0b5cab; }
+.chip-ready { background: #e9f1f5; color: #003a5d; }
 .chip-wait { background: #f3f3f3; color: var(--thr-muted); }
 .chip-late { background: #fde7ea; color: var(--thr-brand); }
 
@@ -67,7 +69,7 @@ h2 { font-size: 1rem; font-weight: 700; margin: .5rem 0; }
 .demo-note { margin-top: .5rem; }
 .nowrap { white-space: nowrap; }
 .pay-btn { background: var(--thr-brand); color: #fff; border: 0; border-radius: .3rem; padding: .35rem .8rem; font-size: .78rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.pay-btn:hover { background: #a30d25; }
+.pay-btn:hover { background: #a3330f; }
 .pay-method { margin-left: .5rem; }
 
 @media (max-width: 800px) {

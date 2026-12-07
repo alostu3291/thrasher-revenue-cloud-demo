@@ -13,7 +13,10 @@
                         <p class="meta">Agreement {job.quoteNumber} signed {signed}</p>
                         <template lwc:if={financingNote}><p class="pill">{financingNote}</p></template>
                     </div>
-                    <p class="updated">{updatedLabel}</p>
+                    <div class="brand">
+                        <img class="logo" src={logoUrl} alt="Thrasher Foundation Repair" />
+                        <p class="updated">{updatedLabel}</p>
+                    </div>
                 </header>
 
                 <ol class="stepper">

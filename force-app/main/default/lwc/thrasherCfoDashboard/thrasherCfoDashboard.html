@@ -1,9 +1,12 @@
 <template>
     <article class="cockpit">
         <header class="top">
-            <div>
+            <div class="title">
+                <img class="logo" src={logoUrl} alt="Thrasher Foundation Repair" />
+                <div>
                 <p class="eyebrow">Thrasher Finance</p>
                 <h1>Cash &amp; DSO cockpit</h1>
+                </div>
             </div>
             <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleRefresh}></lightning-button-icon>
         </header>
@@ -19,6 +22,56 @@
                         <p class="kpi-value">{k.value}</p>
                         <p class="kpi-note">{k.note}</p>
                     </div>
+                </template>
+            </section>
+
+            <section class="card trend">
+                <div class="trend-head">
+                    <div>
+                        <h2>DSO over time</h2>
+                        <p class="sub">Company DSO captured every Monday morning. Lower is better: fewer days of billing waiting to be collected.</p>
+                    </div>
+                    <div class="trend-actions">
+                        <lightning-input class="target" type="number" label="Target DSO" value={targetDso} onchange={handleTarget}></lightning-input>
+                        <lightning-button label="Capture this week" icon-name="utility:record" onclick={handleCapture} disabled={capturing}></lightning-button>
+                    </div>
+                </div>
+                <template lwc:if={hasTrend}>
+                    <div class="trend-stats">
+                        <div><p class="kpi-label">{trendStats.startLabel}</p><p class="kpi-value">{trendStats.start} days</p></div>
+                        <div><p class="kpi-label">This week</p><p class="kpi-value">{trendStats.end} days</p></div>
+                        <div class={trendStats.deltaCls}><p class="kpi-label">Change</p><p class="kpi-value">{trendStats.delta}</p></div>
+                        <div><p class="kpi-label">Cash released by the drop</p><p class="kpi-value">{trendStats.released}</p></div>
+                        <div><p class="kpi-label">To target</p><p class="kpi-value">{trendStats.toTarget}</p></div>
+                    </div>
+                    <svg class="trend-svg" viewBox={chart.viewBox} preserveAspectRatio="none" role="img" aria-label="Weekly DSO trend">
+                        <template for:each={chart.grid} for:item="g">
+                            <line key={g.key} x1={chart.left} x2={chart.right} y1={g.y} y2={g.y} class="grid"></line>
+                            <text key={g.labelKey} x={g.labelX} y={g.labelY} class="axis" text-anchor="end">{g.label}</text>
+                        </template>
+                        <line x1={chart.left} x2={chart.right} y1={chart.targetY} y2={chart.targetY} class="target-line"></line>
+                        <text x={chart.right} y={chart.targetLabelY} class="target-text" text-anchor="end">Target {targetDso} days</text>
+                        <polygon points={chart.area} class="area"></polygon>
+                        <polyline points={chart.line} class="line"></polyline>
+                        <template for:each={chart.notes} for:item="n">
+                            <line key={n.key} x1={n.x} x2={n.x} y1={chart.top} y2={chart.bottom} class="note-line"></line>
+                            <text key={n.labelKey} x={n.textX} y={n.textY} class="note-text">{n.note}</text>
+                        </template>
+                        <template for:each={chart.points} for:item="p">
+                            <circle key={p.key} cx={p.x} cy={p.y} r="4.5" class={p.cls}><title>{p.title}</title></circle>
+                        </template>
+                        <template for:each={chart.ticks} for:item="t">
+                            <text key={t.key} x={t.x} y={chart.tickY} class="axis" text-anchor="middle">{t.label}</text>
+                        </template>
+                    </svg>
+                    <ul class="legend trend-legend">
+                        <li><span class="pt pt-hist"></span><span class="legend-label">Demo history (mocked)</span></li>
+                        <li><span class="pt pt-cap"></span><span class="legend-label">Captured by the weekly job</span></li>
+                        <li><span class="dash"></span><span class="legend-label">Target</span></li>
+                    </ul>
+                </template>
+                <template lwc:else>
+                    <p class="sub">No snapshots yet. Capture this week to start the trend.</p>
                 </template>
             </section>
 

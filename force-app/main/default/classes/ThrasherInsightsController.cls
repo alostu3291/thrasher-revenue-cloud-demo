@@ -553,4 +553,66 @@ public with sharing class ThrasherInsightsController {
         }
         return m;
     }
+
+    public class DsoPoint {
+        @AuraEnabled public Date weekOf;
+        @AuraEnabled public Decimal dso;
+        @AuraEnabled public Decimal openAr;
+        @AuraEnabled public Decimal pastDue;
+        @AuraEnabled public Decimal dailyBilling;
+        @AuraEnabled public String source;
+        @AuraEnabled public String note;
+    }
+
+    public static Date weekOf(Date d) {
+        // 1900-01-01 was a Monday; independent of the user's locale start of week.
+        Integer offset = Math.mod(Date.newInstance(1900, 1, 1).daysBetween(d), 7);
+        return d.addDays(-offset);
+    }
+
+    public static Thrasher_DSO_Snapshot__c captureWeek() {
+        CfoMetrics m = getCfoMetrics(null);
+        Date wk = weekOf(Date.today());
+        Thrasher_DSO_Snapshot__c snap = new Thrasher_DSO_Snapshot__c(
+            Week_Of__c = wk,
+            Week_Key__c = String.valueOf(wk),
+            DSO__c = m.dso,
+            Open_AR__c = m.openAr,
+            Past_Due__c = m.pastDue,
+            Daily_Billing__c = m.dailyBilling,
+            Collected_30__c = m.collected30,
+            Source__c = 'Captured'
+        );
+        upsert snap Week_Key__c;
+        return snap;
+    }
+
+    @AuraEnabled
+    public static List<DsoPoint> getDsoTrend(Integer weeks) {
+        Integer n = weeks == null || weeks <= 0 ? 26 : Math.min(weeks, 104);
+        List<DsoPoint> out = new List<DsoPoint>();
+        List<Thrasher_DSO_Snapshot__c> rows = [
+            SELECT Week_Of__c, DSO__c, Open_AR__c, Past_Due__c, Daily_Billing__c, Source__c, Note__c
+            FROM Thrasher_DSO_Snapshot__c ORDER BY Week_Of__c DESC LIMIT :n
+        ];
+        for (Integer i = rows.size() - 1; i >= 0; i--) {
+            Thrasher_DSO_Snapshot__c r = rows[i];
+            DsoPoint p = new DsoPoint();
+            p.weekOf = r.Week_Of__c;
+            p.dso = r.DSO__c;
+            p.openAr = r.Open_AR__c;
+            p.pastDue = r.Past_Due__c;
+            p.dailyBilling = r.Daily_Billing__c;
+            p.source = r.Source__c;
+            p.note = r.Note__c;
+            out.add(p);
+        }
+        return out;
+    }
+
+    @AuraEnabled
+    public static List<DsoPoint> captureDsoSnapshot(Integer weeks) {
+        captureWeek();
+        return getDsoTrend(weeks);
+    }
 }

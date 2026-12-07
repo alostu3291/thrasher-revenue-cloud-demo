@@ -13,6 +13,41 @@
     </classAccesses>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.Collected_30__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.DSO__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.Daily_Billing__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.Note__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.Open_AR__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.Past_Due__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_DSO_Snapshot__c.Source__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Thrasher_Project_Snapshot__c.Last_Message__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -56,6 +91,15 @@
         <field>WorkOrder.Thrasher_Billing_Status__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Thrasher_DSO_Snapshot__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
     <tabSettings>
         <tab>Thrasher_CFO_Cockpit</tab>
         <visibility>Visible</visibility>

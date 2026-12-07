@@ -17,6 +17,9 @@ of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
 6. `scripts/apex/04_portal_user_role.apex`, then `05_portal_user.apex`, then assign
    `BillingAdvancedExpCloudUserPsl`, `BillingExperienceCloudUser` and `Thrasher_Portal` to
    the portal user.
+7. `scripts/apex/06_dso_history.apex` (12 weeks of mocked DSO history, then a real capture of
+   this week), then schedule the weekly capture once:
+   `System.debug(ThrasherDsoSnapshotJob.scheduleWeekly());` (Mondays 6:00 AM, org time).
 
 ## Org changes outside this folder's metadata
 

@@ -81,4 +81,32 @@ private class ThrasherInsightsControllerTest {
             System.assert(true);
         }
     }
+
+    @IsTest
+    static void capturesOneDsoSnapshotPerWeek() {
+        ThrasherInsightsController.CfoMetrics m = ThrasherInsightsController.getCfoMetrics(null);
+        ThrasherInsightsController.captureDsoSnapshot(26);
+        List<ThrasherInsightsController.DsoPoint> trend = ThrasherInsightsController.captureDsoSnapshot(26);
+        Date wk = ThrasherInsightsController.weekOf(Date.today());
+        Integer thisWeek = 0;
+        for (ThrasherInsightsController.DsoPoint p : trend) {
+            if (p.weekOf == wk) {
+                thisWeek++;
+                System.assertEquals(m.dso, p.dso);
+                System.assertEquals('Captured', p.source);
+            }
+        }
+        System.assertEquals(1, thisWeek, 'capturing twice in a week keeps one row');
+        System.assertEquals(0, Math.mod(Date.newInstance(1900, 1, 1).daysBetween(wk), 7), 'weeks start on Monday');
+    }
+
+    @IsTest
+    static void schedulesTheWeeklyJob() {
+        Test.startTest();
+        Id jobId = ThrasherDsoSnapshotJob.scheduleWeekly();
+        ThrasherDsoSnapshotJob.scheduleWeekly();
+        Test.stopTest();
+        System.assertEquals(1, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name = :ThrasherDsoSnapshotJob.JOB_NAME]);
+        System.assertNotEquals(null, jobId);
+    }
 }
