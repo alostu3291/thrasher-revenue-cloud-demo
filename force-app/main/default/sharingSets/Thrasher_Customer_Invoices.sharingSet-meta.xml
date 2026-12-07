@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SharingSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <accessMappings>
+        <accessLevel>Read</accessLevel>
+        <object>Invoice</object>
+        <objectField>BillingAccount</objectField>
+        <userField>Account</userField>
+    </accessMappings>
+    <description>Portal customers see the invoices billed to their own account.</description>
+    <name>Thrasher Customer Invoices</name>
+    <profiles>customer community plus user</profiles>
+</SharingSet>

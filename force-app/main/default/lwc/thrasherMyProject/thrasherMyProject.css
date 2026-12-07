@@ -65,6 +65,10 @@ h2 { font-size: 1rem; font-weight: 700; margin: .5rem 0; }
 .tbl .num { text-align: right; }
 .pays li { display: flex; justify-content: space-between; padding: .4rem 0; border-bottom: 1px solid var(--thr-line); font-size: .82rem; }
 .demo-note { margin-top: .5rem; }
+.nowrap { white-space: nowrap; }
+.pay-btn { background: var(--thr-brand); color: #fff; border: 0; border-radius: .3rem; padding: .35rem .8rem; font-size: .78rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pay-btn:hover { background: #a30d25; }
+.pay-method { margin-left: .5rem; }
 
 @media (max-width: 800px) {
     .tiles { grid-template-columns: 1fr 1fr; }

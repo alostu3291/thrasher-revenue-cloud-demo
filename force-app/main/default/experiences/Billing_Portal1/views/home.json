@@ -16,16 +16,6 @@
           "renderPriority": "NEUTRAL",
           "renditionMap": {},
           "type": "component"
-        },
-        {
-          "componentAttributes": {
-            "recordId": "{!CurrentUser.accountId}"
-          },
-          "componentName": "runtime_revenue_foundation:postedInvoices",
-          "id": "d0b8eeb0-492e-4fc0-9804-f221278a2e12",
-          "renderPriority": "NEUTRAL",
-          "renditionMap": {},
-          "type": "component"
         }
       ],
       "id": "87c09f9e-ac9e-481b-ab5e-f37820f7fdcf",

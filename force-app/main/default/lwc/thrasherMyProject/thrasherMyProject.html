@@ -81,9 +81,9 @@
                                         <td class="num">{r.totalLabel}</td>
                                         <td class="num">{r.balanceLabel}</td>
                                         <td><span class={r.statusCls}>{r.statusLabel}</span></td>
-                                        <td>
+                                        <td class="nowrap">
                                             <template lwc:if={r.open}>
-                                                <lightning-button variant="brand" label="Pay now" data-id={r.id} onclick={startPay}></lightning-button>
+                                                <button class="pay-btn" data-id={r.id} onclick={startPay}>Pay now</button>
                                             </template>
                                         </td>
                                     </tr>
@@ -97,7 +97,7 @@
                             <ul class="pays">
                                 <template for:each={payments} for:item="p">
                                     <li key={p.paymentNumber}>
-                                        <span><span class="strong">{p.amountLabel}</span> <span class="meta">{p.method}</span></span>
+                                        <span><span class="strong">{p.amountLabel}</span><span class="meta pay-method">{p.method}</span></span>
                                         <span class="meta">{p.dateLabel}</span>
                                     </li>
                                 </template>
