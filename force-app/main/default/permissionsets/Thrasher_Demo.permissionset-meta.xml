@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Thrasher demo: work order billing fields and job service.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Thrasher Demo</label>
+    <classAccesses>
+        <apexClass>ThrasherJobService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WorkOrder.Thrasher_Order_Product__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WorkOrder.Thrasher_Billing_Status__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>

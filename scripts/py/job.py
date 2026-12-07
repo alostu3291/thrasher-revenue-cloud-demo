@@ -142,6 +142,20 @@ def cmd_order(args):
     state = load()
     quote_id = state["quote_id"]
     banner("Customer signs: quote accepted, order created")
+    order_id = place_order(state, quote_id)
+    state["order_id"] = order_id
+    save(state)
+
+    def planned():
+        n = len(query("SELECT Id FROM BillingSchedule WHERE ReferenceEntityId = "
+                      f"'{order_id}' AND BillingMilestonePlanId != null"))
+        return n >= len(JOB), n
+    poll(planned, "milestone plans", timeout=240)
+    cmd_status(args)
+
+
+def place_order(state, quote_id):
+    """Accept the quote, create its order, set bill-to, activate. Returns the order id."""
     sfapi.update("Quote", quote_id, {"Status": "Accepted"}, quiet=True)
     resp = rest("/actions/standard/createOrdersFromQuote", "POST", {"inputs": [{"quoteId": quote_id}]})
     if isinstance(resp, list) and resp and resp[0].get("isSuccess") is False:
@@ -171,25 +185,79 @@ def cmd_order(args):
 
     banner("Order activated: billing schedules and milestone plans are created")
     sfapi.update("Order", order_id, {"Status": "Activated"})
-    state["order_id"] = order_id
+    return order_id
+
+
+# ---------------------------------------------------------------- work orders
+def cmd_workorders(args):
+    state = load()
+    banner("Field Service: one work order per sold scope")
+    rest("/actions/custom/apex/ThrasherJobService", "POST", {"inputs": [{"orderIds": state["order_id"]}]})
+    show_work_orders(state)
+
+
+def show_work_orders(state):
+    for wo in query("SELECT WorkOrderNumber, Subject, Status, Thrasher_Billing_Status__c FROM WorkOrder "
+                    f"WHERE Thrasher_Order_Product__r.OrderId = '{state['order_id']}' ORDER BY WorkOrderNumber"):
+        print(f"  WO {wo['WorkOrderNumber']}  {wo['Subject']:<32} {wo['Status']:<10} "
+              f"{wo.get('Thrasher_Billing_Status__c') or ''}")
+
+
+def cmd_closeout(args):
+    state = load()
+    wo = one("SELECT Id, WorkOrderNumber, Subject FROM WorkOrder WHERE Thrasher_Order_Product__r.OrderId = "
+             f"'{state['order_id']}' AND Thrasher_Order_Product__r.Product2.StockKeepingUnit = '{args.sku}'")
+    banner(f"ProductionView: foreman closes WO {wo['WorkOrderNumber']} ({wo['Subject']})")
+    sfapi.update("WorkOrder", wo["Id"], {"Status": "In Progress", "Thrasher_Billing_Status__c": None}, quiet=True)
+    sfapi.update("WorkOrder", wo["Id"], {"Status": "Completed"})
+
+    def released():
+        w = one(f"SELECT Thrasher_Billing_Status__c FROM WorkOrder WHERE Id = '{wo['Id']}'")
+        return bool(w.get("Thrasher_Billing_Status__c")), w
+    poll(released, "completion milestone release", timeout=120, interval=3)
+    show_work_orders(state)
+
+
+# ---------------------------------------------------------------- change order
+def cmd_changeorder(args):
+    state = load()
+    asset = one(f"SELECT Id, Name FROM Asset WHERE AccountId = '{state['account_id']}' "
+                f"AND Product2.StockKeepingUnit = '{args.sku}' ORDER BY CreatedDate DESC LIMIT 1")
+    banner(f"Field change order: {asset['Name']} {args.qty:+g}")
+    if args.quote:
+        quote_id = args.quote
+    else:
+        resp = rest("/connect/revenue-management/assets/actions/amend", "POST", {
+            "assetIds": [asset["Id"]], "amendmentStartDate": f"{today()}T00:00:00.000Z",
+            "outputRecordType": "Quote", "quantityChange": args.qty})
+        quote_id = resp.get("amendmentRecordId")
+    if not quote_id:
+        raise SfError(f"amend returned no quote: {resp}")
+
+    def priced():
+        q = one(f"SELECT CalculationStatus, TotalPrice FROM Quote WHERE Id = '{quote_id}'")
+        return (q["CalculationStatus"] or "").startswith("Completed"), q
+    q = poll(priced, "change order pricing")
+    print(f"  change order quote {quote_id}: {q['TotalPrice']:,.2f}")
+    order_id = place_order(state, quote_id)
+    state.setdefault("change_orders", []).append({"quote_id": quote_id, "order_id": order_id})
     save(state)
 
     def planned():
         n = len(query("SELECT Id FROM BillingSchedule WHERE ReferenceEntityId = "
                       f"'{order_id}' AND BillingMilestonePlanId != null"))
-        return n >= len(JOB), n
-    poll(planned, "milestone plans", timeout=240)
+        return n >= 1, n
+    poll(planned, "change order milestone plan", timeout=240)
     cmd_status(args)
 
 
 # ---------------------------------------------------------------- invoice
 def cmd_invoice(args):
     state = load()
-    order_id = state["order_id"]
     banner("Revenue Cloud Billing: invoice what is ready")
     before = {r["Id"] for r in query(f"SELECT Id FROM Invoice WHERE BillingAccountId = '{state['account_id']}'")}
     rest("/commerce/invoicing/invoices/collection/actions/generate", "POST", {
-        "billingTransactionId": order_id, "action": "Posted",
+        "accountId": state["account_id"], "action": "Posted",
         "invoiceDate": today(), "targetDate": today()})
 
     def appeared():
@@ -242,26 +310,43 @@ def cmd_status(args):
         print("no order yet")
         return
     banner("Balance by work order")
-    items = query("SELECT Id, Product2.Name, Quantity, TotalPrice FROM OrderItem "
-                  f"WHERE OrderId = '{order_id}' ORDER BY OrderItemNumber")
+    order_ids = [order_id] + [c["order_id"] for c in state.get("change_orders", [])]
+    oids = ",".join(f"'{o}'" for o in order_ids)
+    items = query("SELECT Id, Product2Id, Product2.Name, Quantity, TotalPrice, OrderId FROM OrderItem "
+                  f"WHERE OrderId IN ({oids}) ORDER BY Order.CreatedDate, OrderItemNumber")
+    by_product = {}
     for it in items:
-        sched = query("SELECT Id, Status, TotalAmount, BilledAmount, PendingAmount, BillingMilestonePlanId "
-                      f"FROM BillingSchedule WHERE ReferenceEntityItemId = '{it['Id']}'")
+        by_product.setdefault(it["Product2Id"], []).append(it)
+    total_contract = total_paid = 0.0
+    for lines in by_product.values():
+        item_ids = [i["Id"] for i in lines]
+        in_items = ",".join(f"'{i}'" for i in item_ids)
+        # A reduction prices on OrderItemDetail rows, and its billing schedule references the detail row.
+        item_ids += [d["Id"] for d in query(f"SELECT Id FROM OrderItemDetail WHERE OrderItemId IN ({in_items})")]
+        ids = ",".join(f"'{i}'" for i in item_ids)
+        contract = sum(i["TotalPrice"] or 0 for i in lines)
+        qty = sum(i["Quantity"] or 0 for i in lines)
+        sched = query("SELECT Id, BilledAmount, BillingMilestonePlanId, Category FROM BillingSchedule "
+                      f"WHERE ReferenceEntityItemId IN ({ids})")
         billed = sum(s.get("BilledAmount") or 0 for s in sched)
-        plan_ids = ",".join(f"'{s['BillingMilestonePlanId']}'" for s in sched if s.get("BillingMilestonePlanId"))
-        miles = query("SELECT Name, MilestoneType, MilestoneAmount, Status, IsMilestoneAccomplished FROM "
-                      f"BillingMilestonePlanItem WHERE BillingMilestonePlanId IN ({plan_ids}) "
-                      "ORDER BY CommencementDate NULLS LAST, Name") if plan_ids else []
-        paid = 0.0
         sched_ids = ",".join(f"'{s['Id']}'" for s in sched)
-        inv_lines = query("SELECT Id, Balance, ChargeAmount FROM InvoiceLine WHERE Invoice.Status = 'Posted' "
-                          f"AND BillingScheduleId IN ({sched_ids})") if sched_ids else []
-        for il in inv_lines:
-            paid += (il["ChargeAmount"] or 0) - (il["Balance"] or 0)
-        print(f"  {it['Product2']['Name']:<32} contract {it['TotalPrice']:>10,.2f}  billed {billed:>10,.2f}  "
-              f"paid {paid:>10,.2f}  balance {it['TotalPrice'] - paid:>10,.2f}")
+        paid = 0.0
+        if sched_ids:
+            for a in query("SELECT Amount, Type FROM PaymentLineInvoiceLine WHERE "
+                           f"InvoiceLine.BillingScheduleId IN ({sched_ids})"):
+                paid += (a["Amount"] or 0) * (-1 if a["Type"] == "Unapplied" else 1)
+        plan_ids = ",".join(f"'{s['BillingMilestonePlanId']}'" for s in sched if s.get("BillingMilestonePlanId"))
+        miles = query("SELECT Name, MilestoneType, MilestoneAmount, Status, BillingMilestonePlan.Name FROM "
+                      f"BillingMilestonePlanItem WHERE BillingMilestonePlanId IN ({plan_ids}) "
+                      "ORDER BY CreatedDate, CommencementDate NULLS LAST, Name") if plan_ids else []
+        total_contract += contract
+        total_paid += paid
+        print(f"  {lines[0]['Product2']['Name']:<30} qty {qty:>3g}  contract {contract:>10,.2f}  "
+              f"billed {billed:>10,.2f}  paid {paid:>10,.2f}  owes {contract - paid:>10,.2f}")
         for m in miles:
-            print(f"      - {m['Name']:<24} {m['MilestoneType']:<6} {m.get('MilestoneAmount') or 0:>10,.2f}  {m['Status']}")
+            print(f"      - {m['Name']:<20} {m['MilestoneType']:<6} {m.get('MilestoneAmount') or 0:>10,.2f}  {m['Status']}")
+    print(f"  {'JOB TOTAL':<38} contract {total_contract:>10,.2f}  {'':>18}paid {total_paid:>10,.2f}  "
+          f"owes {total_contract - total_paid:>10,.2f}")
 
 
 def main():
@@ -275,6 +360,13 @@ def main():
     p.add_argument("--amount", type=float, required=True)
     p.add_argument("--method", default="Check")
     p.add_argument("--payment", help="apply an existing Processed payment instead of creating one")
+    c = sub.add_parser("changeorder")
+    c.add_argument("--sku", default="THR-PIER")
+    c.add_argument("--qty", type=float, default=-3)
+    c.add_argument("--quote", help="order an amendment quote that already exists")
+    sub.add_parser("workorders")
+    w = sub.add_parser("closeout")
+    w.add_argument("--sku", default="THR-PIER")
     sub.add_parser("status")
     args = ap.parse_args()
     try:
