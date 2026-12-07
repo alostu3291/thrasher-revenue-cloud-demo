@@ -1,0 +1,79 @@
+:host {
+    --thr-ink: #1d2733;
+    --thr-muted: #5f6b7a;
+    --thr-line: #e3e7ec;
+    --thr-brand: #c8102e;
+    display: block;
+}
+
+.cockpit {
+    position: relative;
+    background: #f6f7f9;
+    padding: 1.25rem;
+    color: var(--thr-ink);
+    min-height: 20rem;
+}
+
+.top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1rem; }
+.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; color: var(--thr-brand); font-weight: 700; }
+h1 { font-size: 1.6rem; font-weight: 700; }
+h2 { font-size: 1rem; font-weight: 700; margin-bottom: .25rem; }
+.sub { color: var(--thr-muted); font-size: .8rem; margin-bottom: .75rem; }
+.error { color: var(--thr-brand); }
+
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.kpi { background: #fff; border: 1px solid var(--thr-line); border-radius: .5rem; padding: .9rem 1rem; }
+.kpi-alert { border-left: 4px solid var(--thr-brand); }
+.kpi-label { font-size: .72rem; color: var(--thr-muted); text-transform: uppercase; letter-spacing: .04em; }
+.kpi-value { font-size: 1.45rem; font-weight: 700; margin: .15rem 0; }
+.kpi-note { font-size: .72rem; color: var(--thr-muted); }
+
+.card { background: #fff; border: 1px solid var(--thr-line); border-radius: .5rem; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+.row { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
+.row .card { margin-bottom: 1rem; }
+
+.stack { display: flex; height: 1.6rem; border-radius: .35rem; overflow: hidden; background: var(--thr-line); }
+.seg { height: 100%; }
+.seg-current { background: #2e844a; }
+.seg-late1 { background: #e4a201; }
+.seg-late2 { background: #dd7a01; }
+.seg-late3 { background: #c8102e; }
+.seg-late4 { background: #7a0019; }
+.seg-ready { background: #0176d3; }
+.seg-wait { background: repeating-linear-gradient(45deg, #aab4c0, #aab4c0 6px, #c9d1da 6px, #c9d1da 12px); }
+
+.legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem 1rem; margin-top: .75rem; }
+.legend li { display: grid; grid-template-columns: .8rem 1fr; column-gap: .4rem; align-items: center; }
+.dot { width: .7rem; height: .7rem; border-radius: 50%; }
+.legend-label { font-weight: 600; font-size: .8rem; }
+.legend-amt { grid-column: 2; font-size: 1.05rem; font-weight: 700; }
+.legend-hint { grid-column: 2; font-size: .7rem; color: var(--thr-muted); }
+.foot { margin-top: .9rem; font-size: .8rem; color: var(--thr-muted); border-top: 1px dashed var(--thr-line); padding-top: .6rem; }
+
+.chart { display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; height: 13rem; align-items: end; margin-top: .5rem; }
+.col { display: flex; flex-direction: column; align-items: center; height: 100%; }
+.col-amt { font-size: .78rem; font-weight: 700; margin-bottom: .25rem; }
+.col-track { flex: 1; width: 70%; display: flex; align-items: flex-end; background: #f1f3f6; border-radius: .3rem .3rem 0 0; }
+.age-bar { width: 100%; border-radius: .3rem .3rem 0 0; }
+.col-label { font-size: .8rem; font-weight: 600; margin-top: .3rem; }
+.col-count { font-size: .68rem; color: var(--thr-muted); }
+
+.tbl { width: 100%; font-size: .82rem; border-collapse: collapse; }
+.tbl th { text-align: left; color: var(--thr-muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; padding: .35rem 0; border-bottom: 1px solid var(--thr-line); }
+.tbl td { padding: .45rem 0; border-bottom: 1px solid var(--thr-line); }
+.tbl .num { text-align: right; }
+.tbl a { cursor: pointer; font-weight: 600; }
+
+.lever-grid { display: grid; grid-template-columns: 2fr 3fr; gap: 1.5rem; align-items: center; }
+.lever-inputs { display: grid; gap: .5rem; }
+.lever-out { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.big { grid-column: 1 / span 2; background: #0b2540; color: #fff; border-radius: .5rem; padding: 1rem 1.2rem; }
+.big .kpi-label, .big .kpi-note { color: #b9c6d4; }
+.big-value { font-size: 2.2rem; font-weight: 800; }
+.small { border: 1px solid var(--thr-line); border-radius: .5rem; padding: .75rem 1rem; }
+
+@media (max-width: 900px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .row, .lever-grid { grid-template-columns: 1fr; }
+    .legend { grid-template-columns: 1fr 1fr; }
+}

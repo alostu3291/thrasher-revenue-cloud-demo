@@ -1,0 +1,113 @@
+<template>
+    <article class="cockpit">
+        <header class="top">
+            <div>
+                <p class="eyebrow">Thrasher Finance</p>
+                <h1>Cash &amp; DSO cockpit</h1>
+            </div>
+            <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" onclick={handleRefresh}></lightning-button-icon>
+        </header>
+
+        <template lwc:if={loading}><lightning-spinner alternative-text="Loading"></lightning-spinner></template>
+        <template lwc:if={error}><p class="error">{error}</p></template>
+
+        <template lwc:if={ready}>
+            <section class="kpis">
+                <template for:each={kpis} for:item="k">
+                    <div key={k.key} class={k.cls}>
+                        <p class="kpi-label">{k.label}</p>
+                        <p class="kpi-value">{k.value}</p>
+                        <p class="kpi-note">{k.note}</p>
+                    </div>
+                </template>
+            </section>
+
+            <section class="card">
+                <h2>Where the money is</h2>
+                <p class="sub">Every dollar under contract, from cash you can chase today to work that can't be invoiced yet.</p>
+                <div class="stack">
+                    <template for:each={pipeline} for:item="p">
+                        <span key={p.key} class={p.barClass} style={p.style} title={p.label}></span>
+                    </template>
+                </div>
+                <ul class="legend">
+                    <template for:each={pipeline} for:item="p">
+                        <li key={p.key}>
+                            <span class={p.dotClass}></span>
+                            <span class="legend-label">{p.label}</span>
+                            <span class="legend-amt">{p.display}</span>
+                            <span class="legend-hint">{p.hint}</span>
+                        </li>
+                    </template>
+                </ul>
+                <p class="foot">
+                    {depositsHeld} in deposits already invoiced on {openJobs} jobs still in the field.
+                    Their 80% completion invoices go out automatically when the crew closes the work order.
+                </p>
+            </section>
+
+            <div class="row">
+                <section class="card aging">
+                    <h2>AR aging</h2>
+                    <div class="chart">
+                        <template for:each={aging} for:item="b">
+                            <div key={b.label} class="col">
+                                <span class="col-amt">{b.display}</span>
+                                <div class="col-track"><span class={b.barClass} style={b.style}></span></div>
+                                <span class="col-label">{b.label}</span>
+                                <span class="col-count">{b.countLabel}</span>
+                            </div>
+                        </template>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <h2>Past-due customers</h2>
+                    <template lwc:if={hasPastDue}>
+                        <table class="tbl">
+                            <thead><tr><th>Customer</th><th class="num">Past due</th><th class="num">Days late</th></tr></thead>
+                            <tbody>
+                                <template for:each={pastDueAccounts} for:item="r">
+                                    <tr key={r.accountId}>
+                                        <td><a data-id={r.accountId} onclick={openAccount}>{r.accountName}</a></td>
+                                        <td class="num">{r.display}</td>
+                                        <td class="num">{r.daysPastDue}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+                    <template lwc:else><p class="sub">Nothing past due.</p></template>
+                </section>
+            </div>
+
+            <section class="card lever">
+                <h2>The DSO lever</h2>
+                <p class="sub">Cash released by collecting faster. One day of DSO is one day of billing sitting in AR.</p>
+                <div class="lever-grid">
+                    <div class="lever-inputs">
+                        <lightning-slider label="Cut DSO by (days)" min="1" max="45" value={daysCut} onchange={handleDays}></lightning-slider>
+                        <lightning-input type="number" label="Cost of capital (%)" value={rate} step="0.5" onchange={handleRate}></lightning-input>
+                        <lightning-input type="number" label="Company open AR ($)" value={companyAr} step="100000" onchange={handleCompanyAr}></lightning-input>
+                        <lightning-input type="number" label="Company DSO (days)" value={companyDso} onchange={handleCompanyDso}></lightning-input>
+                    </div>
+                    <div class="lever-out">
+                        <div class="big">
+                            <p class="kpi-label">Cash released at company scale</p>
+                            <p class="big-value">{companyRelease}</p>
+                            <p class="kpi-note">{companySaving} a year in carrying cost avoided</p>
+                        </div>
+                        <div class="small">
+                            <p class="kpi-label">Carrying cost of today's AR</p>
+                            <p class="kpi-value">{companyMonthlyCost}/mo</p>
+                        </div>
+                        <div class="small">
+                            <p class="kpi-label">Released in this demo book</p>
+                            <p class="kpi-value">{demoRelease}</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </template>
+    </article>
+</template>

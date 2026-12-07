@@ -4,6 +4,10 @@
     <hasActivationRequired>false</hasActivationRequired>
     <label>Thrasher Demo</label>
     <classAccesses>
+        <apexClass>ThrasherInsightsController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>ThrasherJobService</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -32,4 +36,8 @@
         <field>WorkOrder.Thrasher_Billing_Status__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <tabSettings>
+        <tab>Thrasher_CFO_Cockpit</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

@@ -37,7 +37,14 @@ JOB = [
 SAME_DAY_DISCOUNT = 5
 
 
+AS_OF = None  # --date: run the step as of a past day (seeding a portfolio)
+
+
 def today():
+    return AS_OF or datetime.now(TZ).date().isoformat()
+
+
+def real_today():
     return datetime.now(TZ).date().isoformat()
 
 
@@ -72,7 +79,10 @@ def cmd_quote(args):
     contact = one(f"SELECT Id FROM Contact WHERE AccountId = '{acct['Id']}' LIMIT 1")
     pb = one("SELECT Id FROM Pricebook2 WHERE IsStandard = true")
     treatment = one(f"SELECT Id FROM BillingTreatment WHERE Name = '{TREATMENT}' AND Status = 'Active'")
-    skus = ",".join(f"'{l['sku']}'" for l in JOB)
+    job = JOB
+    if args.scopes:
+        job = [{"sku": s.split(":")[0], "qty": float(s.split(":")[1])} for s in args.scopes.split(",")]
+    skus = ",".join(f"'{l['sku']}'" for l in job)
     pbes = {r["Product2"]["StockKeepingUnit"]: r for r in query(
         "SELECT Id, UnitPrice, Product2Id, Product2.StockKeepingUnit FROM PricebookEntry "
         f"WHERE Pricebook2Id = '{pb['Id']}' AND CurrencyIsoCode = 'USD' AND IsActive = true "
@@ -93,7 +103,7 @@ def cmd_quote(args):
         "Thrasher_Special_Financing__c": args.financing,
         "Thrasher_Financing_Plan__c": "12 Months Same-as-Cash" if args.financing else None,
     }}]
-    for i, line in enumerate(JOB):
+    for i, line in enumerate(job):
         pbe = pbes[line["sku"]]
         rec = {
             "attributes": {"type": "QuoteLineItem", "method": "POST"},
@@ -141,7 +151,8 @@ def cmd_quote(args):
     bad = [l for l in lines if l["BillingFrequency"] != "MilestonePlan"]
     if bad:
         raise SfError(f"{len(bad)} line(s) lost BillingFrequency MilestonePlan")
-    state.update(account_id=acct["Id"], contact_id=contact["Id"], opportunity_id=opp_id, quote_id=quote_id)
+    state.update(account_id=acct["Id"], contact_id=contact["Id"], opportunity_id=opp_id, quote_id=quote_id,
+                 scopes=len(job))
     save(state)
     print(f"\nquote {quote_id}")
 
@@ -158,7 +169,7 @@ def cmd_order(args):
     def planned():
         n = len(query("SELECT Id FROM BillingSchedule WHERE ReferenceEntityId = "
                       f"'{order_id}' AND BillingMilestonePlanId != null"))
-        return n >= len(JOB), n
+        return n >= state.get("scopes", len(JOB)), n
     poll(planned, "milestone plans", timeout=240)
     cmd_status(args)
 
@@ -267,7 +278,7 @@ def cmd_invoice(args):
     before = {r["Id"] for r in query(f"SELECT Id FROM Invoice WHERE BillingAccountId = '{state['account_id']}'")}
     rest("/commerce/invoicing/invoices/collection/actions/generate", "POST", {
         "accountId": state["account_id"], "action": "Posted",
-        "invoiceDate": today(), "targetDate": today()})
+        "invoiceDate": today(), "targetDate": real_today()})
 
     def appeared():
         rows = query("SELECT Id, DocumentNumber, Status, TotalAmountWithTax, Balance FROM Invoice "
@@ -290,7 +301,12 @@ def cmd_pay(args):
     inv_ids = ",".join(f"'{i}'" for i in state.get("invoices", []))
     lines = query("SELECT Id, Name, Balance, InvoiceId FROM InvoiceLine "
                   f"WHERE InvoiceId IN ({inv_ids}) AND Balance > 0 ORDER BY CreatedDate, Name")
-    remaining = round(args.amount, 2)
+    open_balance = sum(l["Balance"] for l in lines)
+    amount = args.amount if args.amount is not None else open_balance * args.fraction
+    remaining = round(amount, 2)
+    if remaining <= 0:
+        print("nothing open to pay")
+        return
     banner(f"Field payment: {args.method} for {remaining:,.2f}")
     pay_id = args.payment or sfapi.create("Payment", {
         "AccountId": state["account_id"], "Amount": remaining, "Status": "Processed", "Type": "Sale",
@@ -335,14 +351,15 @@ def cmd_status(args):
         ids = ",".join(f"'{i}'" for i in item_ids)
         contract = sum(i["TotalPrice"] or 0 for i in lines)
         qty = sum(i["Quantity"] or 0 for i in lines)
-        sched = query("SELECT Id, BilledAmount, BillingMilestonePlanId, Category FROM BillingSchedule "
+        sched = query("SELECT Id, BilledAmount, BillingMilestonePlanId, BillingScheduleGroupId FROM BillingSchedule "
                       f"WHERE ReferenceEntityItemId IN ({ids})")
         billed = sum(s.get("BilledAmount") or 0 for s in sched)
-        sched_ids = ",".join(f"'{s['Id']}'" for s in sched)
+        # Applying a credit memo can clear InvoiceLine.BillingScheduleId; the group survives.
+        group_ids = ",".join({f"'{s['BillingScheduleGroupId']}'" for s in sched if s.get("BillingScheduleGroupId")})
         paid = 0.0
-        if sched_ids:
+        if group_ids:
             for a in query("SELECT Amount, Type FROM PaymentLineInvoiceLine WHERE "
-                           f"InvoiceLine.BillingScheduleId IN ({sched_ids})"):
+                           f"InvoiceLine.BillingScheduleGroupId IN ({group_ids})"):
                 paid += (a["Amount"] or 0) * (-1 if a["Type"] == "Unapplied" else 1)
         plan_ids = ",".join(f"'{s['BillingMilestonePlanId']}'" for s in sched if s.get("BillingMilestonePlanId"))
         miles = query("SELECT Name, MilestoneType, MilestoneAmount, Status, BillingMilestonePlan.Name FROM "
@@ -361,15 +378,18 @@ def cmd_status(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--job", default="henderson", help="name of the job state file under runs/")
+    ap.add_argument("--date", default=None, help="run as of YYYY-MM-DD (seeding)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("quote")
     q.add_argument("--no-same-day", dest="same_day", action="store_false")
     q.add_argument("--financing", action="store_true", help="customer takes special financing")
     q.add_argument("--account", default=None, help="customer account name")
+    q.add_argument("--scopes", default=None, help="SKU:qty,... (default: the Henderson job)")
     sub.add_parser("order")
     sub.add_parser("invoice")
     p = sub.add_parser("pay")
-    p.add_argument("--amount", type=float, required=True)
+    p.add_argument("--amount", type=float, default=None, help="default: the open balance")
+    p.add_argument("--fraction", type=float, default=1.0, help="with no --amount, pay this share of the open balance")
     p.add_argument("--method", default="Check")
     p.add_argument("--payment", help="apply an existing Processed payment instead of creating one")
     c = sub.add_parser("changeorder")
@@ -381,8 +401,9 @@ def main():
     w.add_argument("--sku", default="THR-PIER")
     sub.add_parser("status")
     args = ap.parse_args()
-    global STATE
+    global STATE, AS_OF
     STATE = ROOT / "runs" / f"state-{args.job}.json"
+    AS_OF = args.date
     try:
         globals()[f"cmd_{args.cmd}"](args)
     except SfError as e:
