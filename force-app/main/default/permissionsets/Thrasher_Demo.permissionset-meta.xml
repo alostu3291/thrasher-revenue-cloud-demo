@@ -40,4 +40,8 @@
         <tab>Thrasher_CFO_Cockpit</tab>
         <visibility>Visible</visibility>
     </tabSettings>
+    <tabSettings>
+        <tab>Thrasher_My_Project</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

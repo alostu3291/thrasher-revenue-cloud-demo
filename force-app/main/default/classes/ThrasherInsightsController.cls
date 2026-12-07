@@ -94,8 +94,8 @@ public with sharing class ThrasherInsightsController {
      * same records a gateway-backed Payment Sheet would leave.
      */
     @AuraEnabled
-    public static JobSummary payInvoice(Id invoiceId, Decimal amount) {
-        Id target = resolveAccount(null);
+    public static JobSummary payInvoice(Id accountId, Id invoiceId, Decimal amount) {
+        Id target = resolveAccount(accountId);
         if (target == null) { throw new AuraHandledException('No customer account for this user.'); }
         new Reader().pay(target, invoiceId, amount);
         return new Reader().job(target);

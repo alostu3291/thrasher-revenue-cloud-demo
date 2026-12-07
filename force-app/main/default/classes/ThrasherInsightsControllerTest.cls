@@ -32,7 +32,7 @@ private class ThrasherInsightsControllerTest {
         Invoice paid = [SELECT Id FROM Invoice WHERE Status = 'Posted' AND Balance = 0
                         AND BillingAccount.Name = 'Henderson Residence' LIMIT 1];
         try {
-            ThrasherInsightsController.payInvoice(paid.Id, 10);
+            ThrasherInsightsController.payInvoice(null, paid.Id, 10);
             System.assert(false, 'expected a refusal');
         } catch (AuraHandledException e) {
             System.assert(true);

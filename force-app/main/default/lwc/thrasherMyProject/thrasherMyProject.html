@@ -1,0 +1,131 @@
+<template>
+    <article class="portal">
+        <template lwc:if={loading}><lightning-spinner alternative-text="Loading"></lightning-spinner></template>
+        <template lwc:if={error}><p class="error">{error}</p></template>
+
+        <template lwc:if={ready}>
+            <template lwc:if={hasJob}>
+                <header class="hero">
+                    <div>
+                        <p class="eyebrow">My Project</p>
+                        <h1>{job.accountName}</h1>
+                        <p class="meta">{job.address}</p>
+                        <p class="meta">Agreement {job.quoteNumber} signed {signed}</p>
+                        <template lwc:if={financingNote}><p class="pill">{financingNote}</p></template>
+                    </div>
+                </header>
+
+                <ol class="stepper">
+                    <template for:each={steps} for:item="s">
+                        <li key={s.key} class={s.cls}>
+                            <span class="step-num">{s.num}</span>
+                            <span class="step-label">{s.label}</span>
+                        </li>
+                    </template>
+                </ol>
+
+                <section class="tiles">
+                    <template for:each={tiles} for:item="t">
+                        <div key={t.key} class={t.cls}>
+                            <p class="tile-label">{t.label}</p>
+                            <p class="tile-value">{t.value}</p>
+                            <p class="tile-note">{t.note}</p>
+                        </div>
+                    </template>
+                </section>
+
+                <h2>Your work</h2>
+                <section class="scopes">
+                    <template for:each={scopes} for:item="s">
+                        <div key={s.key} class="scope">
+                            <div class="scope-head">
+                                <div>
+                                    <p class="scope-name">{s.name}</p>
+                                    <p class="meta">Qty {s.qtyLabel}</p>
+                                </div>
+                                <span class={s.woCls}>{s.woLabel}</span>
+                            </div>
+                            <template lwc:if={s.hasChange}>
+                                <p class="co">Change order: {s.changeLabel}</p>
+                            </template>
+                            <ul class="milestones">
+                                <template for:each={s.milestones} for:item="m">
+                                    <li key={m.key} class={m.cls}>
+                                        <span>{m.label}</span>
+                                        <span class="ms-amt">{m.amount}</span>
+                                        <span class={m.chip}>{m.status}</span>
+                                    </li>
+                                </template>
+                            </ul>
+                            <div class="scope-foot">
+                                <span>Total {s.contractLabel}</span>
+                                <span>Paid {s.paidLabel}</span>
+                                <span class="strong">Due now {s.dueLabel}</span>
+                            </div>
+                        </div>
+                    </template>
+                </section>
+
+                <div class="two">
+                    <section class="card">
+                        <h2>Invoices</h2>
+                        <table class="tbl">
+                            <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Balance</th><th></th><th></th></tr></thead>
+                            <tbody>
+                                <template for:each={invoices} for:item="r">
+                                    <tr key={r.id}>
+                                        <td><p class="strong">{r.documentNumber}</p><p class="meta">{r.label}</p></td>
+                                        <td>{r.dateLabel}</td>
+                                        <td>{r.dueLabel}</td>
+                                        <td class="num">{r.totalLabel}</td>
+                                        <td class="num">{r.balanceLabel}</td>
+                                        <td><span class={r.statusCls}>{r.statusLabel}</span></td>
+                                        <td>
+                                            <template lwc:if={r.open}>
+                                                <lightning-button variant="brand" label="Pay now" data-id={r.id} onclick={startPay}></lightning-button>
+                                            </template>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </section>
+                    <section class="card">
+                        <h2>Payments</h2>
+                        <template lwc:if={hasPayments}>
+                            <ul class="pays">
+                                <template for:each={payments} for:item="p">
+                                    <li key={p.paymentNumber}>
+                                        <span><span class="strong">{p.amountLabel}</span> <span class="meta">{p.method}</span></span>
+                                        <span class="meta">{p.dateLabel}</span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                        <template lwc:else><p class="meta">No payments yet.</p></template>
+                    </section>
+                </div>
+
+                <template lwc:if={paying}>
+                    <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open">
+                        <div class="slds-modal__container">
+                            <div class="slds-modal__header"><h2 class="slds-text-heading_medium">Pay {paying.documentNumber}</h2></div>
+                            <div class="slds-modal__content slds-p-around_medium">
+                                <p class="meta">Balance {paying.balanceLabel}</p>
+                                <lightning-input type="number" formatter="currency" step="0.01" label="Amount" value={payAmount} onchange={handleAmount}></lightning-input>
+                                <lightning-input label="Card number" value="4242 4242 4242 4242" disabled></lightning-input>
+                                <p class="meta demo-note">Demo card: payment is recorded and applied to the invoice in Revenue Cloud Billing.</p>
+                            </div>
+                            <div class="slds-modal__footer">
+                                <lightning-button label="Cancel" onclick={cancelPay}></lightning-button>
+                                <lightning-button variant="brand" class="slds-m-left_x-small" label="Pay" disabled={submitting} onclick={confirmPay}></lightning-button>
+                            </div>
+                        </div>
+                    </section>
+                    <div class="slds-backdrop slds-backdrop_open"></div>
+                </template>
+            </template>
+            <template lwc:else><p class="meta">No active project on this account yet.</p></template>
+        </template>
+    </article>
+</template>
