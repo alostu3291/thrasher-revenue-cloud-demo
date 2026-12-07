@@ -127,8 +127,8 @@ def cmd_quote(args):
     if resp.get("isSuccess") is False or resp.get("errorResponse"):
         # A refused header leaves nothing; a refused line leaves an empty quote header.
         for q in query(f"SELECT Id FROM Quote WHERE OpportunityId = '{opp_id}'"):
-            rest(f"/sobjects/Quote/{q['Id']}", "DELETE", quiet=True)
-        rest(f"/sobjects/Opportunity/{opp_id}", "DELETE", quiet=True)
+            sfapi.delete("Quote", q["Id"])
+        sfapi.delete("Opportunity", opp_id)
         msgs = "; ".join(html.unescape(e.get("message", "")) for e in resp.get("errorResponse") or [])
         raise SfError(f"Revenue Cloud refused the proposal: {msgs or json.dumps(resp)[:400]}")
     quote_id = resp.get("salesTransactionId")

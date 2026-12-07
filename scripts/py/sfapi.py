@@ -74,6 +74,14 @@ def create(sobject, fields, quiet=False):
     return resp["id"]
 
 
+def delete(sobject, rec_id):
+    # `sf api request rest --method DELETE` refuses a request with no body.
+    rc, out, err = _run(["sf", "data", "delete", "record", "-s", sobject, "-i", rec_id,
+                         "--target-org", ORG, "--json"])
+    if rc != 0:
+        raise SfError(f"delete {sobject} {rec_id}: {(out or err).strip()[-400:]}")
+
+
 def update(sobject, rec_id, fields, quiet=False):
     return rest(f"/sobjects/{sobject}/{rec_id}", "PATCH", fields, quiet=quiet)
 
