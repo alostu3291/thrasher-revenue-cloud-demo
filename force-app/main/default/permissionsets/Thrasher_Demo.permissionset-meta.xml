@@ -13,6 +13,26 @@
     </classAccesses>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Thrasher_Project_Snapshot__c.Last_Message__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_Project_Snapshot__c.Last_Request_Id__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_Project_Snapshot__c.Payload__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Thrasher_Project_Snapshot__c.Refreshed_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Quote.Thrasher_Same_Day_Signing__c</field>
         <readable>true</readable>
     </fieldPermissions>

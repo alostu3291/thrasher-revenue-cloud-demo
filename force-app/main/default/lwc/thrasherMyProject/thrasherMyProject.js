@@ -1,7 +1,12 @@
 import { LightningElement, api } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getJobSummary from '@salesforce/apex/ThrasherInsightsController.getJobSummary';
+import getPortalUpdate from '@salesforce/apex/ThrasherInsightsController.getPortalUpdate';
 import payInvoice from '@salesforce/apex/ThrasherInsightsController.payInvoice';
+
+const POLL_MS = 1500;
+const POLL_LIMIT = 20;
+const PAID_PREFIX = 'Payment received';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
 const STAGES = ['Signed', 'Deposit Paid', 'Installation', 'Final Invoice', 'Paid in Full'];
@@ -30,21 +35,55 @@ export default class ThrasherMyProject extends LightningElement {
     paying;
     payAmount;
     submitting = false;
+    updating = false;
 
     connectedCallback() {
         this.load();
     }
 
+    disconnectedCallback() {
+        this.stopped = true;
+    }
+
     async load() {
         this.loading = true;
         try {
-            this.job = await getJobSummary({ accountId: this.recordId || null });
+            const job = await getJobSummary({ accountId: this.recordId || null });
+            this.job = job;
             this.error = undefined;
+            if (job.pendingRequestId) {
+                this.awaitUpdate(job.pendingRequestId);
+            }
         } catch (e) {
             this.error = e?.body?.message || e?.message || 'Could not load your project';
         } finally {
             this.loading = false;
         }
+    }
+
+    // Portal views are snapshots refreshed by an internal user; wait for the one we asked for.
+    async awaitUpdate(requestId) {
+        this.updating = true;
+        try {
+            for (let i = 0; i < POLL_LIMIT && !this.stopped; i++) {
+                // eslint-disable-next-line @lwc/lwc/no-async-operation
+                await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+                const fresh = await getPortalUpdate({ requestId });
+                if (fresh) {
+                    this.job = fresh;
+                    return fresh;
+                }
+            }
+            return undefined;
+        } finally {
+            this.updating = false;
+        }
+    }
+
+    get updatedLabel() {
+        if (this.updating) return 'Updating…';
+        if (!this.job?.refreshedAt) return '';
+        return `Updated ${new Date(this.job.refreshedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
     }
 
     get ready() {
@@ -156,12 +195,21 @@ export default class ThrasherMyProject extends LightningElement {
 
     async confirmPay() {
         this.submitting = true;
+        const doc = this.paying.documentNumber;
         try {
-            this.job = await payInvoice({ accountId: this.job.accountId, invoiceId: this.paying.id, amount: this.payAmount });
+            let result = await payInvoice({ accountId: this.job.accountId, invoiceId: this.paying.id, amount: this.payAmount });
+            if (result.pendingRequestId) {
+                result = await this.awaitUpdate(result.pendingRequestId);
+            } else {
+                this.job = result;
+            }
+            const ok = result?.lastMessage?.startsWith(PAID_PREFIX);
             this.dispatchEvent(new ShowToastEvent({
-                title: 'Payment received',
-                message: `${usd.format(this.payAmount)} applied to ${this.paying.documentNumber}. Thank you!`,
-                variant: 'success'
+                title: ok ? 'Payment received' : result ? 'Payment not taken' : 'Payment submitted',
+                message: ok
+                    ? `Applied to ${doc}. Thank you!`
+                    : result ? result.lastMessage : 'Your payment is processing. Refresh in a minute to see it.',
+                variant: ok ? 'success' : result ? 'error' : 'info'
             }));
             this.paying = undefined;
         } catch (e) {

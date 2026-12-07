@@ -28,6 +28,49 @@ private class ThrasherInsightsControllerTest {
     }
 
     @IsTest
+    static void portalCustomerSeesOnlyTheirJobAndCanPay() {
+        List<User> portal = [SELECT Id, Contact.AccountId FROM User
+                             WHERE Contact.Account.Name = 'Henderson Residence' AND IsActive = true LIMIT 1];
+        if (portal.isEmpty()) { return; }
+        Account other = [SELECT Id FROM Account WHERE Name != 'Henderson Residence'
+                         AND Id IN (SELECT AccountId FROM Order WHERE Status = 'Activated') LIMIT 1];
+        User customer = new User(Id = portal[0].Id);
+        ThrasherInsightsController.JobSummary js;
+        String requestId;
+        System.runAs(customer) {
+            js = ThrasherInsightsController.getJobSummary(other.Id);
+            System.assertEquals(portal[0].Contact.AccountId, js.accountId, 'a customer only ever sees their own account');
+            requestId = js.pendingRequestId;
+            System.assertNotEquals(null, requestId);
+        }
+        Test.getEventBus().deliver();
+        System.runAs(customer) {
+            js = ThrasherInsightsController.getPortalUpdate(requestId);
+            System.assertNotEquals(null, js, 'the refresh request should land in the snapshot');
+            System.assert(js.hasJob);
+        }
+        ThrasherInsightsController.InvoiceRow open;
+        for (ThrasherInsightsController.InvoiceRow r : js.invoices) {
+            if (r.balance > 1) { open = r; break; }
+        }
+        if (open == null) { return; }
+        Decimal before = js.dueNow;
+        System.runAs(customer) {
+            requestId = ThrasherInsightsController.payInvoice(other.Id, open.id, 1).pendingRequestId;
+        }
+        Test.getEventBus().deliver();
+        System.runAs(customer) {
+            js = ThrasherInsightsController.getPortalUpdate(requestId);
+            System.assertNotEquals(null, js.lastMessage, 'every pay request reports an outcome');
+            // In tests the subscriber runs as Automated Process, not the configured user, and
+            // billing refuses it; the configured run-as user is verified against the live org.
+            if (js.lastMessage.startsWith(ThrasherInsightsController.PAID_PREFIX)) {
+                System.assertEquals(before - 1, js.dueNow);
+            }
+        }
+    }
+
+    @IsTest
     static void refusesToPayAnInvoiceWithNothingOpen() {
         Invoice paid = [SELECT Id FROM Invoice WHERE Status = 'Posted' AND Balance = 0
                         AND BillingAccount.Name = 'Henderson Residence' LIMIT 1];

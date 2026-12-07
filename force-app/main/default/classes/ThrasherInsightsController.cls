@@ -75,34 +75,104 @@ public with sharing class ThrasherInsightsController {
         @AuraEnabled public List<Scope> scopes = new List<Scope>();
         @AuraEnabled public List<InvoiceRow> invoices = new List<InvoiceRow>();
         @AuraEnabled public List<PaymentRow> payments = new List<PaymentRow>();
+        @AuraEnabled public Datetime refreshedAt;
+        @AuraEnabled public String pendingRequestId;
+        @AuraEnabled public String lastRequestId;
+        @AuraEnabled public String lastMessage;
     }
 
     public static final List<String> STAGES = new List<String>{
         'Signed', 'Deposit Paid', 'Installation', 'Final Invoice', 'Paid in Full'
     };
+    public static final String PAID_PREFIX = 'Payment received';
 
+    /**
+     * Internal users get the live view. Portal licenses can't read orders, billing schedules
+     * or payments, so a portal user gets the last snapshot plus a pending refresh request;
+     * poll getPortalUpdate with pendingRequestId for the fresh view.
+     */
     @AuraEnabled
     public static JobSummary getJobSummary(Id accountId) {
         Id target = resolveAccount(accountId);
         if (target == null) { return new JobSummary(); }
-        return new Reader().job(target);
+        if (isInternal()) {
+            JobSummary live = new Reader().job(target);
+            live.refreshedAt = System.now();
+            return live;
+        }
+        JobSummary js = new Reader().snapshot(target);
+        js.pendingRequestId = publish(target, 'Refresh', null, null);
+        return js;
+    }
+
+    @AuraEnabled
+    public static JobSummary getPortalUpdate(String requestId) {
+        Id target = resolveAccount(null);
+        if (target == null || String.isBlank(requestId)) { return null; }
+        JobSummary js = new Reader().snapshot(target);
+        return js.lastRequestId == requestId ? js : null;
     }
 
     /**
-     * Pay an open invoice from the portal. The org has no card gateway, so this records an
-     * externally processed card payment and applies it to the invoice's open lines, the
-     * same records a gateway-backed Payment Sheet would leave.
+     * Pay an open invoice. The org has no card gateway, so this records an externally
+     * processed card payment and applies it to the invoice's open lines, the same records a
+     * gateway-backed Payment Sheet would leave. From the portal it is queued as a request.
      */
     @AuraEnabled
     public static JobSummary payInvoice(Id accountId, Id invoiceId, Decimal amount) {
         Id target = resolveAccount(accountId);
         if (target == null) { throw new AuraHandledException('No customer account for this user.'); }
-        new Reader().pay(target, invoiceId, amount);
-        return new Reader().job(target);
+        if (isInternal()) {
+            new Reader().pay(target, invoiceId, amount);
+            JobSummary live = new Reader().job(target);
+            live.refreshedAt = System.now();
+            live.lastMessage = PAID_PREFIX;
+            return live;
+        }
+        new Reader().openBalance(target, invoiceId);
+        JobSummary js = new Reader().snapshot(target);
+        js.pendingRequestId = publish(target, 'Pay', invoiceId, amount);
+        return js;
+    }
+
+    /** Subscriber for Thrasher_Portal_Request__e; runs as the internal user in its subscriber config. */
+    public static void handleRequests(List<Thrasher_Portal_Request__e> requests) {
+        Reader r = new Reader();
+        Map<Id, Thrasher_Portal_Request__e> lastByAccount = new Map<Id, Thrasher_Portal_Request__e>();
+        Map<Id, String> messageByAccount = new Map<Id, String>();
+        for (Thrasher_Portal_Request__e req : requests) {
+            Id accountId = req.Account_Id__c;
+            if (req.Action__c == 'Pay') {
+                try {
+                    Decimal paid = r.pay(accountId, req.Invoice_Id__c, req.Amount__c);
+                    messageByAccount.put(accountId, PAID_PREFIX + ': $' + String.valueOf(paid.setScale(2)) + ' applied. Thank you!');
+                } catch (Exception e) {
+                    messageByAccount.put(accountId, ('Payment not taken: ' + e.getMessage()).left(255));
+                }
+            }
+            lastByAccount.put(accountId, req);
+            EventBus.TriggerContext.currentContext().setResumeCheckpoint(req.ReplayId);
+        }
+        for (Id accountId : lastByAccount.keySet()) {
+            r.saveSnapshot(accountId, lastByAccount.get(accountId).Request_Id__c, messageByAccount.get(accountId));
+        }
+    }
+
+    static String publish(Id accountId, String action, Id invoiceId, Decimal amount) {
+        String requestId = UserInfo.getUserId() + '-' + String.valueOf(Crypto.getRandomLong()).replace('-', '');
+        Database.SaveResult sr = EventBus.publish(new Thrasher_Portal_Request__e(
+            Account_Id__c = accountId, Action__c = action, Invoice_Id__c = invoiceId,
+            Amount__c = amount, Request_Id__c = requestId.left(40)));
+        if (!sr.isSuccess()) { throw new AuraHandledException('Could not reach billing. Try again.'); }
+        return requestId.left(40);
+    }
+
+    static Boolean isInternal() {
+        return UserInfo.getUserType() == 'Standard';
     }
 
     static Id resolveAccount(Id requested) {
-        if (UserInfo.getUserType() == 'Standard') {
+        if (isInternal()) {
             if (requested != null) { return requested; }
             List<Account> demo = [SELECT Id FROM Account WHERE Name = 'Henderson Residence' LIMIT 1];
             return demo.isEmpty() ? null : demo[0].Id;
@@ -294,7 +364,39 @@ public with sharing class ThrasherInsightsController {
             return js;
         }
 
-        void pay(Id accountId, Id invoiceId, Decimal amount) {
+        JobSummary snapshot(Id accountId) {
+            List<Thrasher_Project_Snapshot__c> s = [
+                SELECT Payload__c, Refreshed_At__c, Last_Request_Id__c, Last_Message__c
+                FROM Thrasher_Project_Snapshot__c WHERE Account__c = :accountId LIMIT 1
+            ];
+            if (s.isEmpty() || String.isBlank(s[0].Payload__c)) {
+                JobSummary empty = new JobSummary();
+                empty.accountId = accountId;
+                return empty;
+            }
+            JobSummary js = (JobSummary) JSON.deserialize(s[0].Payload__c, JobSummary.class);
+            js.refreshedAt = s[0].Refreshed_At__c;
+            js.lastRequestId = s[0].Last_Request_Id__c;
+            js.lastMessage = s[0].Last_Message__c;
+            return js;
+        }
+
+        void saveSnapshot(Id accountId, String requestId, String message) {
+            JobSummary js = job(accountId);
+            List<Thrasher_Project_Snapshot__c> s = [
+                SELECT Id FROM Thrasher_Project_Snapshot__c WHERE Account__c = :accountId LIMIT 1
+            ];
+            Thrasher_Project_Snapshot__c rec = s.isEmpty()
+                ? new Thrasher_Project_Snapshot__c(Account__c = accountId)
+                : s[0];
+            rec.Payload__c = JSON.serialize(js);
+            rec.Refreshed_At__c = System.now();
+            rec.Last_Request_Id__c = requestId;
+            rec.Last_Message__c = message;
+            upsert rec;
+        }
+
+        List<InvoiceLine> openBalance(Id accountId, Id invoiceId) {
             List<InvoiceLine> open = [
                 SELECT Id, Balance FROM InvoiceLine
                 WHERE InvoiceId = :invoiceId AND Invoice.BillingAccountId = :accountId
@@ -302,6 +404,11 @@ public with sharing class ThrasherInsightsController {
                 ORDER BY Name
             ];
             if (open.isEmpty()) { throw new AuraHandledException('This invoice has nothing left to pay.'); }
+            return open;
+        }
+
+        Decimal pay(Id accountId, Id invoiceId, Decimal amount) {
+            List<InvoiceLine> open = openBalance(accountId, invoiceId);
             Decimal openTotal = 0;
             for (InvoiceLine l : open) { openTotal += l.Balance; }
             Decimal toPay = amount == null || amount <= 0 || amount > openTotal ? openTotal : amount;
@@ -323,6 +430,7 @@ public with sharing class ThrasherInsightsController {
                 ConnectApi.PaymentsBilling.applyPaymentLine(req, p.Id);
                 remaining -= amt;
             }
+            return toPay;
         }
     }
 

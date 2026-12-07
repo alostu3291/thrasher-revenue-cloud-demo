@@ -13,6 +13,7 @@
                         <p class="meta">Agreement {job.quoteNumber} signed {signed}</p>
                         <template lwc:if={financingNote}><p class="pill">{financingNote}</p></template>
                     </div>
+                    <p class="updated">{updatedLabel}</p>
                 </header>
 
                 <ol class="stepper">
@@ -125,6 +126,7 @@
                     <div class="slds-backdrop slds-backdrop_open"></div>
                 </template>
             </template>
+            <template lwc:elseif={updating}><p class="meta">Loading your project…</p></template>
             <template lwc:else><p class="meta">No active project on this account yet.</p></template>
         </template>
     </article>

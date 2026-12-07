@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A portal customer's request (refresh the project view, or pay an invoice), handled as an internal user.</description>
+    <eventType>HighVolume</eventType>
+    <label>Thrasher Portal Request</label>
+    <pluralLabel>Thrasher Portal Requests</pluralLabel>
+    <publishBehavior>PublishImmediately</publishBehavior>
+</CustomObject>
