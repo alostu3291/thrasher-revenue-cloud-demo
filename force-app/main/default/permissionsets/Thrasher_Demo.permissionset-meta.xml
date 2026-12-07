@@ -9,6 +9,21 @@
     </classAccesses>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Quote.Thrasher_Same_Day_Signing__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Quote.Thrasher_Special_Financing__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Quote.Thrasher_Financing_Plan__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>WorkOrder.Thrasher_Order_Product__c</field>
         <readable>true</readable>
     </fieldPermissions>

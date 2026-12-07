@@ -10,6 +10,7 @@
 State for the current job is kept in runs/state.json.
 """
 import argparse
+import html
 import json
 import sys
 import time
@@ -22,7 +23,7 @@ import sfapi  # noqa: E402
 from sfapi import SfError, one, query, rest  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-STATE = ROOT / "runs" / "state.json"
+STATE = ROOT / "runs" / "state-henderson.json"
 TZ = ZoneInfo("America/Chicago")
 ACCOUNT = "Henderson Residence"
 TREATMENT = "Thrasher Project 20/80"
@@ -67,7 +68,7 @@ def banner(text):
 # ---------------------------------------------------------------- quote
 def cmd_quote(args):
     state = {}
-    acct = one(f"SELECT Id, Name FROM Account WHERE Name = '{ACCOUNT}'")
+    acct = one(f"SELECT Id, Name FROM Account WHERE Name = '{args.account or ACCOUNT}'")
     contact = one(f"SELECT Id FROM Contact WHERE AccountId = '{acct['Id']}' LIMIT 1")
     pb = one("SELECT Id FROM Pricebook2 WHERE IsStandard = true")
     treatment = one(f"SELECT Id FROM BillingTreatment WHERE Name = '{TREATMENT}' AND Status = 'Active'")
@@ -88,6 +89,9 @@ def cmd_quote(args):
         "Name": f"{acct['Name']} - SolutionView Proposal",
         "QuoteAccountId": acct["Id"], "OpportunityId": opp_id, "ContactId": contact["Id"],
         "Pricebook2Id": pb["Id"], "CurrencyIsoCode": "USD", "Status": "Draft", "StartDate": today(),
+        "Thrasher_Same_Day_Signing__c": args.same_day,
+        "Thrasher_Special_Financing__c": args.financing,
+        "Thrasher_Financing_Plan__c": "12 Months Same-as-Cash" if args.financing else None,
     }}]
     for i, line in enumerate(JOB):
         pbe = pbes[line["sku"]]
@@ -111,7 +115,12 @@ def cmd_quote(args):
         "graph": {"graphId": "thrasherProposal", "records": records},
     })
     if resp.get("isSuccess") is False or resp.get("errorResponse"):
-        raise SfError(f"place failed: {json.dumps(resp.get('errorResponse') or resp)[:800]}")
+        # A refused header leaves nothing; a refused line leaves an empty quote header.
+        for q in query(f"SELECT Id FROM Quote WHERE OpportunityId = '{opp_id}'"):
+            rest(f"/sobjects/Quote/{q['Id']}", "DELETE", quiet=True)
+        rest(f"/sobjects/Opportunity/{opp_id}", "DELETE", quiet=True)
+        msgs = "; ".join(html.unescape(e.get("message", "")) for e in resp.get("errorResponse") or [])
+        raise SfError(f"Revenue Cloud refused the proposal: {msgs or json.dumps(resp)[:400]}")
     quote_id = resp.get("salesTransactionId")
     if not quote_id:
         quote_id = one(f"SELECT Id FROM Quote WHERE OpportunityId = '{opp_id}' ORDER BY CreatedDate DESC LIMIT 1")["Id"]
@@ -351,9 +360,12 @@ def cmd_status(args):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--job", default="henderson", help="name of the job state file under runs/")
     sub = ap.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("quote")
     q.add_argument("--no-same-day", dest="same_day", action="store_false")
+    q.add_argument("--financing", action="store_true", help="customer takes special financing")
+    q.add_argument("--account", default=None, help="customer account name")
     sub.add_parser("order")
     sub.add_parser("invoice")
     p = sub.add_parser("pay")
@@ -369,6 +381,8 @@ def main():
     w.add_argument("--sku", default="THR-PIER")
     sub.add_parser("status")
     args = ap.parse_args()
+    global STATE
+    STATE = ROOT / "runs" / f"state-{args.job}.json"
     try:
         globals()[f"cmd_{args.cmd}"](args)
     except SfError as e:

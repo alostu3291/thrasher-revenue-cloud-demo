@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thrasher_Financed_No_Line_Discount</fullName>
+    <active>true</active>
+    <description>A financed quote can't also carry a line discount.</description>
+    <errorConditionFormula>AND(
+  Quote.Thrasher_Special_Financing__c,
+  OR(Discount &gt; 0, DiscountAmount &gt; 0)
+)</errorConditionFormula>
+    <errorDisplayField>Discount</errorDisplayField>
+    <errorMessage>This quote uses special financing, so a discount can't be added. Remove financing to apply the same-day discount.</errorMessage>
+</ValidationRule>

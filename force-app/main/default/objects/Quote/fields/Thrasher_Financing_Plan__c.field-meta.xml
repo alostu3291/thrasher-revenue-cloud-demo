@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thrasher_Financing_Plan__c</fullName>
+    <description>Financing plan the customer chose at the point of sale.</description>
+    <label>Financing Plan</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>12 Months Same-as-Cash</fullName><default>false</default><label>12 Months Same-as-Cash</label></value>
+            <value><fullName>Low Monthly Payment (60 mo)</fullName><default>false</default><label>Low Monthly Payment (60 mo)</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

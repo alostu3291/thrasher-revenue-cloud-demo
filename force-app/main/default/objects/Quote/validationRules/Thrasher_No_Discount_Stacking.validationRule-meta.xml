@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thrasher_No_Discount_Stacking</fullName>
+    <active>true</active>
+    <description>The 5% same-day discount and special financing cost about the same, so a customer gets one or the other.</description>
+    <errorConditionFormula>AND(Thrasher_Same_Day_Signing__c, Thrasher_Special_Financing__c)</errorConditionFormula>
+    <errorDisplayField>Thrasher_Special_Financing__c</errorDisplayField>
+    <errorMessage>Same-day discount and special financing can't be combined. Choose one for this customer.</errorMessage>
+</ValidationRule>
