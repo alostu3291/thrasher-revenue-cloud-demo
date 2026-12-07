@@ -1,0 +1,8 @@
+.sf/
+.sfdx/
+.localdevserver/
+node_modules/
+__pycache__/
+runs/
+*.log
+.DS_Store

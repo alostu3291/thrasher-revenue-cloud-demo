@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Thrasher job lifecycle, driven through the same Revenue Cloud APIs SolutionView would call.
+
+    python scripts/py/job.py quote [--no-same-day] [--financing]
+    python scripts/py/job.py order          # accept quote -> order -> activate
+    python scripts/py/job.py invoice        # invoice whatever is Ready for Invoicing
+    python scripts/py/job.py pay --amount 5225 [--method Check]
+    python scripts/py/job.py status
+
+State for the current job is kept in runs/state.json.
+"""
+import argparse
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).parent))
+import sfapi  # noqa: E402
+from sfapi import SfError, one, query, rest  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+STATE = ROOT / "runs" / "state.json"
+TZ = ZoneInfo("America/Chicago")
+ACCOUNT = "Henderson Residence"
+TREATMENT = "Thrasher Project 20/80"
+
+# One line per scope; each becomes its own order product, work order and milestone plan.
+JOB = [
+    {"sku": "THR-PIER", "qty": 10},
+    {"sku": "THR-WTRPRF", "qty": 1},
+    {"sku": "THR-CONC", "qty": 1},
+]
+SAME_DAY_DISCOUNT = 5
+
+
+def today():
+    return datetime.now(TZ).date().isoformat()
+
+
+def load():
+    return json.loads(STATE.read_text()) if STATE.exists() else {}
+
+
+def save(state):
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps(state, indent=2))
+
+
+def poll(fn, what, timeout=180, interval=4):
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        ok, last = fn()
+        if ok:
+            return last
+        time.sleep(interval)
+    raise SfError(f"timed out waiting for {what} (last: {last})")
+
+
+def banner(text):
+    print(f"\n\033[1;33m=== {text} ===\033[0m")
+
+
+# ---------------------------------------------------------------- quote
+def cmd_quote(args):
+    state = {}
+    acct = one(f"SELECT Id, Name FROM Account WHERE Name = '{ACCOUNT}'")
+    contact = one(f"SELECT Id FROM Contact WHERE AccountId = '{acct['Id']}' LIMIT 1")
+    pb = one("SELECT Id FROM Pricebook2 WHERE IsStandard = true")
+    treatment = one(f"SELECT Id FROM BillingTreatment WHERE Name = '{TREATMENT}' AND Status = 'Active'")
+    skus = ",".join(f"'{l['sku']}'" for l in JOB)
+    pbes = {r["Product2"]["StockKeepingUnit"]: r for r in query(
+        "SELECT Id, UnitPrice, Product2Id, Product2.StockKeepingUnit FROM PricebookEntry "
+        f"WHERE Pricebook2Id = '{pb['Id']}' AND CurrencyIsoCode = 'USD' AND IsActive = true "
+        f"AND Product2.StockKeepingUnit IN ({skus})")}
+
+    banner("SolutionView: create opportunity for the inspection")
+    opp_id = sfapi.create("Opportunity", {
+        "AccountId": acct["Id"], "Name": f"{acct['Name']} - Foundation, Waterproofing & Concrete",
+        "StageName": "Proposal/Quote", "CloseDate": today(), "Pricebook2Id": pb["Id"],
+        "CurrencyIsoCode": "USD"})
+
+    records = [{"referenceId": "refQuote", "record": {
+        "attributes": {"type": "Quote", "method": "POST"},
+        "Name": f"{acct['Name']} - SolutionView Proposal",
+        "QuoteAccountId": acct["Id"], "OpportunityId": opp_id, "ContactId": contact["Id"],
+        "Pricebook2Id": pb["Id"], "CurrencyIsoCode": "USD", "Status": "Draft", "StartDate": today(),
+    }}]
+    for i, line in enumerate(JOB):
+        pbe = pbes[line["sku"]]
+        rec = {
+            "attributes": {"type": "QuoteLineItem", "method": "POST"},
+            "QuoteId": "@{refQuote.id}",
+            "Product2Id": pbe["Product2Id"], "PricebookEntryId": pbe["Id"],
+            "UnitPrice": pbe["UnitPrice"], "Quantity": line["qty"], "StartDate": today(),
+            "BillingFrequency": "MilestonePlan", "BillingTreatmentId": treatment["Id"],
+        }
+        if args.same_day:
+            rec["Discount"] = SAME_DAY_DISCOUNT
+        records.append({"referenceId": f"refLine{i}", "record": rec})
+
+    banner("SolutionView -> Revenue Cloud: Place Sales Transaction (price + save quote)")
+    resp = rest("/connect/rev/sales-transaction/actions/place", "POST", {
+        "pricingPref": "System",
+        "configurationPref": {"configurationMethod": "Skip", "configurationOptions": {
+            "validateProductCatalog": True, "validateAmendRenewCancel": False,
+            "executeConfigurationRules": False, "addDefaultConfiguration": False}},
+        "graph": {"graphId": "thrasherProposal", "records": records},
+    })
+    if resp.get("isSuccess") is False or resp.get("errorResponse"):
+        raise SfError(f"place failed: {json.dumps(resp.get('errorResponse') or resp)[:800]}")
+    quote_id = resp.get("salesTransactionId")
+    if not quote_id:
+        quote_id = one(f"SELECT Id FROM Quote WHERE OpportunityId = '{opp_id}' ORDER BY CreatedDate DESC LIMIT 1")["Id"]
+
+    def priced():
+        q = one(f"SELECT CalculationStatus, TotalPrice, GrandTotal FROM Quote WHERE Id = '{quote_id}'")
+        return (q["CalculationStatus"] or "Completed").startswith("Completed"), q
+    q = poll(priced, "quote pricing")
+    lines = query("SELECT Product2.Name, Quantity, UnitPrice, Discount, NetUnitPrice, TotalPrice, "
+                  f"BillingFrequency, BillingTreatment.Name FROM QuoteLineItem WHERE QuoteId = '{quote_id}' "
+                  "ORDER BY LineNumber")
+    banner("Priced proposal")
+    for l in lines:
+        print(f"  {l['Product2']['Name']:<32} qty {l['Quantity']:>4}  list {l['UnitPrice']:>9,.2f}  "
+              f"net {l['TotalPrice']:>10,.2f}  billing {l['BillingFrequency']} / "
+              f"{(l.get('BillingTreatment') or {}).get('Name')}")
+    print(f"  {'TOTAL':<32} {q['TotalPrice']:>45,.2f}")
+    bad = [l for l in lines if l["BillingFrequency"] != "MilestonePlan"]
+    if bad:
+        raise SfError(f"{len(bad)} line(s) lost BillingFrequency MilestonePlan")
+    state.update(account_id=acct["Id"], contact_id=contact["Id"], opportunity_id=opp_id, quote_id=quote_id)
+    save(state)
+    print(f"\nquote {quote_id}")
+
+
+# ---------------------------------------------------------------- order
+def cmd_order(args):
+    state = load()
+    quote_id = state["quote_id"]
+    banner("Customer signs: quote accepted, order created")
+    sfapi.update("Quote", quote_id, {"Status": "Accepted"}, quiet=True)
+    resp = rest("/actions/standard/createOrdersFromQuote", "POST", {"inputs": [{"quoteId": quote_id}]})
+    if isinstance(resp, list) and resp and resp[0].get("isSuccess") is False:
+        raise SfError(f"createOrdersFromQuote: {resp[0].get('errors')}")
+
+    def made():
+        rows = query(f"SELECT Id FROM Order WHERE QuoteId = '{quote_id}' ORDER BY CreatedDate DESC LIMIT 1")
+        return bool(rows), rows[0]["Id"] if rows else None
+    order_id = poll(made, "order creation")
+
+    def calculated():
+        o = one(f"SELECT CalculationStatus, Status FROM Order WHERE Id = '{order_id}'")
+        return (o["CalculationStatus"] or "").startswith("Completed"), o
+    poll(calculated, "order pricing")
+
+    acct = one("SELECT BillingStreet, BillingCity, BillingState, BillingPostalCode, BillingCountry "
+               f"FROM Account WHERE Id = '{state['account_id']}'")
+    sfapi.update("Order", order_id, {
+        "BillToContactId": state["contact_id"],
+        "BillingStreet": acct["BillingStreet"], "BillingCity": acct["BillingCity"],
+        "BillingState": acct["BillingState"], "BillingPostalCode": acct["BillingPostalCode"],
+        "BillingCountry": acct["BillingCountry"],
+        "ShippingStreet": acct["BillingStreet"], "ShippingCity": acct["BillingCity"],
+        "ShippingState": acct["BillingState"], "ShippingPostalCode": acct["BillingPostalCode"],
+        "ShippingCountry": acct["BillingCountry"],
+    }, quiet=True)
+
+    banner("Order activated: billing schedules and milestone plans are created")
+    sfapi.update("Order", order_id, {"Status": "Activated"})
+    state["order_id"] = order_id
+    save(state)
+
+    def planned():
+        n = len(query("SELECT Id FROM BillingSchedule WHERE ReferenceEntityId = "
+                      f"'{order_id}' AND BillingMilestonePlanId != null"))
+        return n >= len(JOB), n
+    poll(planned, "milestone plans", timeout=240)
+    cmd_status(args)
+
+
+# ---------------------------------------------------------------- invoice
+def cmd_invoice(args):
+    state = load()
+    order_id = state["order_id"]
+    banner("Revenue Cloud Billing: invoice what is ready")
+    before = {r["Id"] for r in query(f"SELECT Id FROM Invoice WHERE BillingAccountId = '{state['account_id']}'")}
+    rest("/commerce/invoicing/invoices/collection/actions/generate", "POST", {
+        "billingTransactionId": order_id, "action": "Posted",
+        "invoiceDate": today(), "targetDate": today()})
+
+    def appeared():
+        rows = query("SELECT Id, DocumentNumber, Status, TotalAmountWithTax, Balance FROM Invoice "
+                     f"WHERE BillingAccountId = '{state['account_id']}' ORDER BY CreatedDate DESC")
+        new = [r for r in rows if r["Id"] not in before]
+        return bool(new) and all(r["Status"] == "Posted" for r in new), new
+    new = poll(appeared, "posted invoice")
+    for inv in new:
+        print(f"  invoice {inv['DocumentNumber']}  {inv['Status']}  total {inv['TotalAmountWithTax']:,.2f}")
+        for l in query("SELECT Name, ChargeAmount, Balance, ReferenceEntityItem.Name FROM InvoiceLine "
+                       f"WHERE InvoiceId = '{inv['Id']}' ORDER BY Name"):
+            print(f"     {l['Name']:<50} {l['ChargeAmount']:>10,.2f}")
+    state.setdefault("invoices", []).extend(i["Id"] for i in new)
+    save(state)
+
+
+# ---------------------------------------------------------------- pay
+def cmd_pay(args):
+    state = load()
+    inv_ids = ",".join(f"'{i}'" for i in state.get("invoices", []))
+    lines = query("SELECT Id, Name, Balance, InvoiceId FROM InvoiceLine "
+                  f"WHERE InvoiceId IN ({inv_ids}) AND Balance > 0 ORDER BY CreatedDate, Name")
+    remaining = round(args.amount, 2)
+    banner(f"Field payment: {args.method} for {remaining:,.2f}")
+    pay_id = args.payment or sfapi.create("Payment", {
+        "AccountId": state["account_id"], "Amount": remaining, "Status": "Processed", "Type": "Sale",
+        "ProcessingMode": "External",
+        "GatewayRefNumber": f"THR-{args.method.upper()}-{int(time.time())}",
+        "Comments": f"{args.method} collected in the field",
+        "EffectiveDate": f"{today()}T12:00:00.000Z"})
+    for l in lines:
+        if remaining <= 0:
+            break
+        amt = round(min(remaining, l["Balance"]), 2)
+        rest(f"/commerce/billing/payments/{pay_id}/actions/apply", "POST", {
+            "appliedToId": l["Id"], "amount": amt, "effectiveDate": f"{today()}T12:00:00.000Z",
+            "comments": f"Applied to {l['Name']}"})
+        remaining = round(remaining - amt, 2)
+    state.setdefault("payments", []).append(pay_id)
+    save(state)
+    cmd_status(args)
+
+
+# ---------------------------------------------------------------- status
+def cmd_status(args):
+    state = load()
+    order_id = state.get("order_id")
+    if not order_id:
+        print("no order yet")
+        return
+    banner("Balance by work order")
+    items = query("SELECT Id, Product2.Name, Quantity, TotalPrice FROM OrderItem "
+                  f"WHERE OrderId = '{order_id}' ORDER BY OrderItemNumber")
+    for it in items:
+        sched = query("SELECT Id, Status, TotalAmount, BilledAmount, PendingAmount, BillingMilestonePlanId "
+                      f"FROM BillingSchedule WHERE ReferenceEntityItemId = '{it['Id']}'")
+        billed = sum(s.get("BilledAmount") or 0 for s in sched)
+        plan_ids = ",".join(f"'{s['BillingMilestonePlanId']}'" for s in sched if s.get("BillingMilestonePlanId"))
+        miles = query("SELECT Name, MilestoneType, MilestoneAmount, Status, IsMilestoneAccomplished FROM "
+                      f"BillingMilestonePlanItem WHERE BillingMilestonePlanId IN ({plan_ids}) "
+                      "ORDER BY CommencementDate NULLS LAST, Name") if plan_ids else []
+        paid = 0.0
+        sched_ids = ",".join(f"'{s['Id']}'" for s in sched)
+        inv_lines = query("SELECT Id, Balance, ChargeAmount FROM InvoiceLine WHERE Invoice.Status = 'Posted' "
+                          f"AND BillingScheduleId IN ({sched_ids})") if sched_ids else []
+        for il in inv_lines:
+            paid += (il["ChargeAmount"] or 0) - (il["Balance"] or 0)
+        print(f"  {it['Product2']['Name']:<32} contract {it['TotalPrice']:>10,.2f}  billed {billed:>10,.2f}  "
+              f"paid {paid:>10,.2f}  balance {it['TotalPrice'] - paid:>10,.2f}")
+        for m in miles:
+            print(f"      - {m['Name']:<24} {m['MilestoneType']:<6} {m.get('MilestoneAmount') or 0:>10,.2f}  {m['Status']}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    q = sub.add_parser("quote")
+    q.add_argument("--no-same-day", dest="same_day", action="store_false")
+    sub.add_parser("order")
+    sub.add_parser("invoice")
+    p = sub.add_parser("pay")
+    p.add_argument("--amount", type=float, required=True)
+    p.add_argument("--method", default="Check")
+    p.add_argument("--payment", help="apply an existing Processed payment instead of creating one")
+    sub.add_parser("status")
+    args = ap.parse_args()
+    try:
+        globals()[f"cmd_{args.cmd}"](args)
+    except SfError as e:
+        print(f"\n\033[31mFAILED: {e}\033[0m")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
