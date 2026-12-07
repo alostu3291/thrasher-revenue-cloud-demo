@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thrasher_Service_Region__c</fullName>
+    <description>The account's Thrasher market, read by the pricing procedure's regional adjustment.</description>
+    <externalId>false</externalId>
+    <formula>Account.Thrasher_Service_Region__c</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <label>Service Region</label>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -20,6 +20,26 @@ of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
 7. `scripts/apex/06_dso_history.apex` (12 weeks of mocked DSO history, then a real capture of
    this week), then schedule the weekly capture once:
    `System.debug(ThrasherDsoSnapshotJob.scheduleWeekly());` (Mondays 6:00 AM, org time).
+8. Pier slab and regional pricing, one price book (public-repo tools under
+   `rlm-base-dev-3/scripts/`):
+   1. `scripts/apex/07_regional_pricing.apex`: the region uplift rows and the Ramirez
+      Residence (Kansas City) customer. The Service Region formula on Account maps the job's
+      ZIP to a market; Quote and Order read it from the account.
+   2. `context_service/definition/apply_context_plan.py` with `pricing/context_plan.json`:
+      the `ThrasherServiceRegion__c` tag on the sales transaction, for both quotes and orders.
+   3. `decision_tables/create_decision_table.py` with `pricing/regional_uplift_table.json`,
+      then activate and refresh it, and map it in `NGPDefaultRecipe` as a
+      `PriceAdjustmentMatrix` (a `PricingRecipeTableMapping` record).
+   4. `scripts/apex/08_pier_slab.apex`: the "Thrasher Pier Slab Pricing" schedule and its
+      Helical Pier tiers, then refresh `Tiered_Adjustment_Tier_Decision_Table`.
+   5. `python3 pricing/build_procedure.py pricing/RLM_DefaultPricingProcedure.export.json
+      pricing/Thrasher_Pricing_Procedure.json`, then `expression_sets/import_expression_set.py`
+      with it. The input is an export of `RLM_DefaultPricingProcedure` (`--for-import --with-labels`).
+      Org ids the builder needs are in `pricing/org_ids.json`.
+   6. Revenue Settings → Set Up Salesforce Pricing → `Thrasher Pricing Procedure` (Setup UI
+      only). To roll back, set it to `RLM Revenue Management Default Pricing Procedure`.
+   7. `python3 scripts/py/verify_pricing.py --order` checks the saved prices on real quotes
+      and an order, and deletes them.
 
 ## Org changes outside this folder's metadata
 
@@ -27,6 +47,14 @@ of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
   needs a role).
 - Billing settings: payments apply at line level (`enableTransactionsApplicationToInvoices` off).
 - The Billing Portal network is Live, with Customer Community Plus as a member profile.
+- Revenue Settings prices quotes and orders with `Thrasher Pricing Procedure`, a copy of
+  `RLM_DefaultPricingProcedure` with two groups added. The original is unchanged.
+  - **Regional uplift**, after list price: a Price Adjustment Matrix on the
+    `Thrasher_Regional_Uplift` table, keyed on the record's Service Region.
+  - **Pier slab pricing**, after the standard volume discount and before manual discounts: a
+    Tier Discount on Helical Pier lines.
+- `Price_Book_Entry_Decision_Table_v2` was refreshed after the Thrasher price book entries were
+  added. Refresh it again whenever a price book entry changes.
 
 ## Scripts
 
@@ -37,3 +65,5 @@ of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
 | `scripts/py/job.py` | One lifecycle step for a named job; `status` shows the balance by work order |
 | `scripts/py/reset_demo.py` | Undo portal payments and refresh portal snapshots |
 | `scripts/py/seed_portfolio.py` | Recreate the backdated portfolio (new orgs only) |
+| `scripts/py/verify_pricing.py` | Price Omaha and Kansas City quotes at 6, 10 and 15 piers and check them against the slab and uplift maths (`--keep` to leave them for a walkthrough) |
+| `pricing/build_procedure.py` | Generate the Thrasher pricing procedure from an export of the default one |

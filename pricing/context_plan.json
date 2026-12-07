@@ -1,0 +1,38 @@
+{
+  "planName": "ThrasherServiceRegion",
+  "developerName": "RLM_SalesTransactionContext",
+  "contextAttributesByName": [
+    {
+      "nodeName": "SalesTransaction",
+      "name": "ThrasherServiceRegion__c",
+      "dataType": "STRING",
+      "fieldType": "INPUT"
+    }
+  ],
+  "mappingRules": [
+    {
+      "mappingName": "QuoteEntitiesMapping",
+      "contextNode": "SalesTransaction",
+      "contextAttribute": "ThrasherServiceRegion__c",
+      "mappingType": "SOBJECT",
+      "sObject": "Quote",
+      "sObjectField": "Thrasher_Service_Region__c"
+    },
+    {
+      "mappingName": "OrderEntitiesMapping",
+      "contextNode": "SalesTransaction",
+      "contextAttribute": "ThrasherServiceRegion__c",
+      "mappingType": "SOBJECT",
+      "sObject": "Order",
+      "sObjectField": "Thrasher_Service_Region__c"
+    }
+  ],
+  "contextTagsByName": [
+    {
+      "nodeName": "SalesTransaction",
+      "attributeName": "ThrasherServiceRegion__c",
+      "name": "ThrasherServiceRegion__c"
+    }
+  ],
+  "activate": true
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thrasher_Service_Region__c</fullName>
+    <description>Thrasher market for the job address (shipping ZIP, else billing ZIP). Drives regional pricing.</description>
+    <externalId>false</externalId>
+    <formula>IF(ISBLANK(BLANKVALUE(ShippingPostalCode, BillingPostalCode)), &quot;&quot;,
+    CASE(LEFT(BLANKVALUE(ShippingPostalCode, BillingPostalCode), 3),
+        &quot;680&quot;, &quot;Omaha&quot;,
+        &quot;681&quot;, &quot;Omaha&quot;,
+        &quot;683&quot;, &quot;Lincoln&quot;,
+        &quot;684&quot;, &quot;Lincoln&quot;,
+        &quot;685&quot;, &quot;Lincoln&quot;,
+        &quot;500&quot;, &quot;Des Moines&quot;,
+        &quot;501&quot;, &quot;Des Moines&quot;,
+        &quot;502&quot;, &quot;Des Moines&quot;,
+        &quot;503&quot;, &quot;Des Moines&quot;,
+        &quot;509&quot;, &quot;Des Moines&quot;,
+        &quot;640&quot;, &quot;Kansas City&quot;,
+        &quot;641&quot;, &quot;Kansas City&quot;,
+        &quot;660&quot;, &quot;Kansas City&quot;,
+        &quot;661&quot;, &quot;Kansas City&quot;,
+        &quot;662&quot;, &quot;Kansas City&quot;,
+        &quot;800&quot;, &quot;Denver&quot;,
+        &quot;801&quot;, &quot;Denver&quot;,
+        &quot;802&quot;, &quot;Denver&quot;,
+        &quot;803&quot;, &quot;Denver&quot;,
+        &quot;804&quot;, &quot;Denver&quot;,
+        &quot;805&quot;, &quot;Denver&quot;,
+        &quot;Outside service area&quot;))</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <label>Service Region</label>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

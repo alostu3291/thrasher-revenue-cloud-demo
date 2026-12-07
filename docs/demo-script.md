@@ -50,6 +50,28 @@ screen, so this is what SolutionView would call.
 
 To jump ahead if time is short, use `--from changeorder --job <job name printed at start>`.
 
+### One price book, two prices (4 min, optional)
+
+Before the call, run `python3 scripts/py/verify_pricing.py --keep`. It leaves two "pricing
+check" quotes from the same Standard Price Book: Henderson in Omaha and Ramirez in Kansas City.
+Each quote has pier lines of 6, 10 and 15 and one concrete line.
+
+- **Pier slab.** Piers 1–6 are at list, $1,450. Piers 7–12 are 10% off and pier 13 onward is
+  18% off, each band at its own rate. In Omaha, 10 piers cost 6 × $1,450 + 4 × $1,305 =
+  **$13,920**, not 10 × one rate.
+- **Region from the ZIP.** The account's Service Region comes from its ZIP code (641xx is
+  Kansas City). The pricing procedure looks up that market's uplift, 6%, and applies it to
+  every line before the slab: Kansas City 10 piers is **$14,755.20**, and concrete is $3,392
+  instead of $3,200. No second price book.
+- **Changing it.** The uplifts are rows in Thrasher Region Uplifts. Edit one, refresh the
+  `Thrasher_Regional_Uplift` decision table, and the next quote reprices. The tiers sit on the
+  "Thrasher Pier Slab Pricing" price adjustment schedule.
+
+The markets, uplift percentages and tiers are placeholders: Omaha 0%, Lincoln 0%,
+Des Moines 4%, Kansas City 6%, Denver 9%, and any other ZIP is "Outside service area" at list
+price. Confirm Thrasher's real numbers before the call. Afterwards, delete the two pricing-check
+opportunities, which deletes their quotes.
+
 ## 3. The homeowner (7 min): Billing Portal as Mark Henderson
 
 Henderson is the same job, already further along.
@@ -69,6 +91,12 @@ crew's closeout bills its own 80%. Change orders net automatically. The customer
 see the same numbers.
 
 ## Known limits on this org
+
+- **Change orders credit at the average pier price.** Removing 3 of 10 piers credits them at
+  the job's net unit price, the 10-pier average. The remaining 7 do not re-tier: they come to
+  $9,812.21 in Kansas City, while a new 7-pier quote prices at $10,075.04. If Thrasher wants the
+  customer to lose the volume band, the change order needs a price override on the amendment
+  line.
 
 - **Promotions:** quote-side promotions need Revenue Insights and Data Cloud, which this org
   lacks. The same-day discount is governed by validation rules instead.

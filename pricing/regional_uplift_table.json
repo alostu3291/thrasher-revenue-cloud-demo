@@ -1,0 +1,45 @@
+{
+  "fullName": "Thrasher_Regional_Uplift",
+  "setupName": "Thrasher Regional Uplift",
+  "description": "Regional uplift by Thrasher market, from Thrasher_Region_Uplift__c (Name = region). Read by the pricing procedure's Price Adjustment Matrix.",
+  "dataSourceType": "SingleSobject",
+  "sourceObject": "Thrasher_Region_Uplift__c",
+  "executionType": "HBASE",
+  "filterResultBy": "OutputOrder",
+  "conditionType": "All",
+  "conditionCriteria": "1",
+  "collectOperator": "None",
+  "dtRowLevelOverrideType": "None",
+  "type": "MediumVolume",
+  "usageType": "DefaultPricing",
+  "status": "Draft",
+  "decisionTableParameters": [
+    {
+      "fieldName": "Name",
+      "fieldPath": "Name",
+      "dataType": "String",
+      "usage": "INPUT",
+      "operator": "Equals",
+      "sequence": 1,
+      "isRequired": true
+    },
+    {
+      "fieldName": "Adjustment_Type__c",
+      "fieldPath": "Adjustment_Type__c",
+      "dataType": "String",
+      "usage": "OUTPUT"
+    },
+    {
+      "fieldName": "Adjustment_Value__c",
+      "fieldPath": "Adjustment_Value__c",
+      "dataType": "String",
+      "usage": "OUTPUT"
+    },
+    {
+      "fieldName": "Uplift_Percent__c",
+      "fieldPath": "Uplift_Percent__c",
+      "dataType": "String",
+      "usage": "OUTPUT"
+    }
+  ]
+}

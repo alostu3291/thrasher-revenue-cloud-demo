@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Uplift_Percent__c</fullName>
+    <description>Percent added to list price in this market (6 = 6% higher).</description>
+    <externalId>false</externalId>
+    <label>Uplift %</label>
+    <precision>5</precision>
+    <scale>2</scale>
+    <required>true</required>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
