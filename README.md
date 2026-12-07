@@ -29,6 +29,7 @@ of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
 
 | Script | Purpose |
 |---|---|
+| `scripts/py/console.py` | Local web console (http://localhost:8765): one step at a time, editable request, Submit, response and record links |
 | `scripts/py/solutionview.py` | Guided live run as Thrasher's quoting tool, with every API call shown |
 | `scripts/py/job.py` | One lifecycle step for a named job; `status` shows the balance by work order |
 | `scripts/py/reset_demo.py` | Undo portal payments and refresh portal snapshots |
