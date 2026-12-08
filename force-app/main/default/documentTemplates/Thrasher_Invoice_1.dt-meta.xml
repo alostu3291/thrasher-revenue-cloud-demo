@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DocumentTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <documentGenerationMechanism>ServerSide</documentGenerationMechanism>
+    <extractOmniDataTransformName>BillingDocumentGenerationGetInvoiceDetails</extractOmniDataTransformName>
+    <fileExtension>docx</fileExtension>
+    <hasBatchableSection>false</hasBatchableSection>
+    <isActive>true</isActive>
+    <isSectionProcessed>false</isSectionProcessed>
+    <mapperOmniDataTransformName>BillingDocumentGenerationTransformInvoiceDetails</mapperOmniDataTransformName>
+    <name>Thrasher_Invoice</name>
+    <shouldDisplayUnmappedToken>false</shouldDisplayUnmappedToken>
+    <shouldExtractEmbeddedTmplToken>false</shouldExtractEmbeddedTmplToken>
+    <status>Active</status>
+    <tokenList>InvoiceNumber,InvoiceDate,InvoiceDueDate,AccountName,BillingStreet,BillingCity,BillingState,BillingPostalCode,AccountContact,AccountEmail,ShippingStreet,ShippingCity,ShippingState,ShippingPostalCode,InvoiceLines:ProductName,InvoiceLines:StartDate,InvoiceLines:EndDate,InvoiceLines:Tax,InvoiceLines:Subtotal,SubTotal,TotalTax,NetCreditsApplied,TotalAmnt</tokenList>
+    <tokenMappingMethodType>OmniDataTransform</tokenMappingMethodType>
+    <tokenMappingType>JSON</tokenMappingType>
+    <type>MicrosoftWord</type>
+    <uniqueName>Thrasher_Invoice_1</uniqueName>
+    <usageType>Invoice</usageType>
+    <versionNumber>1</versionNumber>
+</DocumentTemplate>

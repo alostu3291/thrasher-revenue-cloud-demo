@@ -90,4 +90,6 @@ top of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is i
 | `scripts/py/reset_demo.py` | Undo portal payments and refresh portal snapshots |
 | `scripts/py/seed_portfolio.py` | Recreate the backdated portfolio (new orgs only) |
 | `scripts/py/verify_pricing.py` | Price Omaha and Kansas City quotes at 6, 10 and 15 piers and check them against the slab and uplift maths (`--keep` to leave them for a walkthrough) |
+| `scripts/py/build_template_metadata.py` | Write the DocGen template metadata (`documentTemplates/`, with token lists) from `docgen/*.docx`. Deploy that metadata; templates created through the REST API have no token list and can't generate |
+| `scripts/py/generate_all_pdfs.py` | Generate a Thrasher PDF for every quote and every posted invoice, attached to the record (`--download` saves copies to `docgen/out/all/`) |
 | `pricing/build_procedure.py` | Generate the Thrasher pricing procedure from an export of the default one |

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BillingSettings xmlns="http://soap.sforce.com/2006/04/metadata">
-    <defaultInvoiceDocTemplate>2dtg8000001v64vAAA</defaultInvoiceDocTemplate>
+    <defaultInvoiceDocTemplate>2dtg8000001w1CrAAI</defaultInvoiceDocTemplate>
     <enableTransactionsApplicationToInvoices>false</enableTransactionsApplicationToInvoices>
 </BillingSettings>
