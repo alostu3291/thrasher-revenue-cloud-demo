@@ -1,7 +1,25 @@
-# Thrasher Revenue Cloud demo (private)
+# Thrasher Revenue Cloud demo
 
-Customer-specific demo content, kept out of the public `rlm-base-dev-3` repo. It is built on top
-of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
+## Notes
+
+- This was built for a Thrasher Foundation Repair (Omaha) Salesforce Revenue Cloud demo:
+  project quoting, 20/80 milestone billing, change orders, a homeowner billing portal and a CFO
+  cockpit with DSO over time.
+- It adds a custom, Postman-like experience for pushing the demo remotely.
+  `scripts/py/console.py` is a local web page (http://localhost:8765) that walks one job through
+  the Revenue Cloud APIs step by step. Each step shows the request Thrasher's own systems would
+  send, which you can edit, then Submit sends it and shows the response with links to the
+  records. `scripts/py/solutionview.py` is the same story as a guided terminal run.
+- It is a demo, not a product. It was built against one specific org, so record IDs, the org
+  alias (`thrasher`), usernames and URLs in this repo are that org's. Market uplifts, pier tiers
+  and customers are placeholders.
+- It sits on top of an org built with the Revenue Cloud Base Foundations project
+  (`rlm-base-dev-3`), and some steps call that project's helper scripts.
+
+## About
+
+This is the customer-specific demo content, kept out of the `rlm-base-dev-3` repo. It is built on
+top of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is in
 [docs/demo-script.md](docs/demo-script.md).
 
 ## Build order (already applied to the org)
