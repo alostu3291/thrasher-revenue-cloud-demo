@@ -58,6 +58,12 @@ top of an existing Revenue Cloud org (sf alias `thrasher`). The run of show is i
       only). To roll back, set it to `RLM Revenue Management Default Pricing Procedure`.
    7. `python3 scripts/py/verify_pricing.py --order` checks the saved prices on real quotes
       and an order, and deletes them.
+9. `scripts/apex/09_catalog_categories.apex`: the "Thrasher Home Services" sales catalog, with
+   one category per product Family (Foundation Repair, Basement Waterproofing, Concrete
+   Lifting, Care Club), and each Thrasher product assigned to its family's category. Then
+   rebuild the catalog search index: `POST connect/pcm/index/deploy` with
+   `{"snapshot":{"activationType":"IMMEDIATE"},"buildType":"FULL"}`, the same call as the Build
+   Catalog Index component. Quotes can't browse the catalog until the build finishes.
 
 ## Org changes outside this folder's metadata
 
